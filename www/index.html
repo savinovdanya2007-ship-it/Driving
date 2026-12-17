@@ -21,6 +21,62 @@
     }
     .hit-border.active { border-color: rgba(239, 68, 68, 0.9); }
 
+    /* Главный экран перед стартом */
+    .home-screen {
+      position: fixed; inset: 0; z-index: 40;
+      background: linear-gradient(160deg, #0f172a 0%, #17202e 55%, #0b1018 100%);
+      display: flex; align-items: center; justify-content: center;
+      padding: 14px;
+    }
+    .home-screen.hidden { display: none; }
+    .home-panel {
+      width: 100%; max-width: 740px; max-height: 94vh; overflow-y: auto;
+      background: rgba(21, 27, 37, 0.95);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px; padding: 16px 18px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+    }
+    .home-top {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 12px; padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .home-brand { font-size: 20px; font-weight: 900; color: #facc15; letter-spacing: 0.04em; }
+    .home-sub { font-size: 12px; color: #94a3b8; }
+    .home-section { font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin: 10px 0 6px; }
+    .car-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .car-card {
+      padding: 11px 12px; border-radius: 10px;
+      background: #1d2532; border: 1.5px solid rgba(255,255,255,0.12);
+      cursor: pointer; text-align: left; color: #f8fafc;
+    }
+    .car-card.selected {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: #f59e0b;
+    }
+    .car-name { font-size: 15px; font-weight: 800; color: #fde68a; }
+    .car-desc { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .pick-btn {
+      padding: 8px 10px; border-radius: 8px;
+      background: #1d2532; border: 1.5px solid rgba(255,255,255,0.12);
+      color: #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pick-btn.selected {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: #f59e0b; color: #fde68a;
+    }
+    .home-bottom {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 14px; gap: 10px;
+    }
+    .btn-start-drive {
+      padding: 11px 26px; border-radius: 10px; border: none;
+      background: #f59e0b; color: #111827;
+      font-size: 14px; font-weight: 900; cursor: pointer;
+    }
+
     /* Верхняя панель */
     .top-bar {
       position: fixed; top: 8px; left: 10px; right: 10px;
@@ -65,7 +121,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Центр сверху: передача, скорость и салонное зеркало */
+    /* Центр сверху */
     .top-center {
       display: flex; flex-direction: column; align-items: center; gap: 5px;
       pointer-events: none;
@@ -105,7 +161,7 @@
     .left-mirror-wrap.hidden { display: none; }
     .left-mirror-wrap canvas { width: 100%; height: 100%; display: block; }
 
-    /* Подсказки ниже салонного зеркала, чтобы не перекрывались */
+    /* Подсказки ниже зеркала */
     .hint-stack {
       position: fixed; top: 136px; left: 50%; transform: translateX(-50%);
       z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 4px;
@@ -151,7 +207,7 @@
       box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
     }
 
-    /* Вертикальные педали с подвижной планкой-педалью внутри трека */
+    /* Вертикальные педали с подвижной планкой */
     .pedal-box {
       position: fixed; bottom: 12px; z-index: 10;
       width: 76px; height: 198px;
@@ -180,7 +236,6 @@
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 7px; overflow: hidden;
     }
-    /* Жёлтая зона схватывания на шкале сцепления */
     .bite-zone {
       position: absolute; left: 0; right: 0;
       bottom: 30%; height: 30%;
@@ -197,7 +252,6 @@
     .pedal-brake .pedal-fill { background: rgba(239, 68, 68, 0.45); }
     .pedal-gas .pedal-fill { background: rgba(34, 197, 94, 0.45); }
 
-    /* Подвижная накладка педали с полосками */
     .pedal-slider-cap {
       position: absolute; left: 3px; right: 3px; bottom: 2px;
       height: 28px; border-radius: 5px;
@@ -214,7 +268,7 @@
       display: block; height: 2px; background: rgba(255,255,255,0.88); border-radius: 1px;
     }
 
-    /* Рулевое управление (кнопки без автовозврата или круглый руль) */
+    /* Рулевое управление */
     .steer-buttons {
       position: fixed; left: 102px; bottom: 14px; z-index: 10;
       display: flex; gap: 10px;
@@ -261,69 +315,79 @@
     .dash-rpm-bar { height: 5px; background: #1e293b; border-radius: 3px; overflow: hidden; }
     .dash-rpm-fill { height: 100%; width: 15%; background: #22c55e; }
     .dash-rpm-txt { font-size: 9px; color: #94a3b8; margin-top: 2px; text-align: right; }
-
-    /* Модальное меню выбора режима / локации / настроек */
-    .menu-backdrop {
-      position: fixed; inset: 0; z-index: 30;
-      background: rgba(8, 12, 18, 0.78);
-      backdrop-filter: blur(5px);
-      display: none; align-items: center; justify-content: center;
-      padding: 12px;
-    }
-    .menu-backdrop.open { display: flex; }
-    .menu-card {
-      width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto;
-      background: #171d26; border: 1.5px solid rgba(255,255,255,0.16);
-      border-radius: 14px; padding: 14px 16px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.75);
-    }
-    .menu-header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 12px; padding-bottom: 8px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-    }
-    .menu-title { font-size: 17px; font-weight: 800; color: #facc15; letter-spacing: 0.03em; }
-    .menu-section-title { font-size: 12px; font-weight: 700; color: #94a3b8; margin: 10px 0 6px; text-transform: uppercase; }
-    .option-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .option-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .opt-btn {
-      padding: 9px 10px; border-radius: 8px;
-      background: #202834; border: 1.5px solid rgba(255,255,255,0.12);
-      color: #e2e8f0; font-size: 12px; font-weight: 700; text-align: center;
-      cursor: pointer;
-    }
-    .opt-btn.selected {
-      background: rgba(245, 158, 11, 0.2);
-      border-color: #f59e0b; color: #fde68a;
-    }
-    .menu-footer {
-      display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;
-    }
-    .btn-go {
-      padding: 10px 22px; border-radius: 9px; border: none;
-      background: #f59e0b; color: #111827; font-size: 13px; font-weight: 800; cursor: pointer;
-    }
-    .btn-close {
-      padding: 10px 16px; border-radius: 9px;
-      background: #27303f; border: 1px solid rgba(255,255,255,0.18);
-      color: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer;
-    }
   </style>
 </head>
 <body>
   <div id="scene-container"></div>
   <div id="hit-border" class="hit-border"></div>
 
+  <!-- Главный экран -->
+  <div class="home-screen" id="home-screen">
+    <div class="home-panel">
+      <div class="home-top">
+        <div>
+          <div class="home-brand">СЦЕПЛЕНИЕ · 3D СИМУЛЯТОР</div>
+          <div class="home-sub">Выбери автомобиль, локацию и режим перед заездом</div>
+        </div>
+      </div>
+
+      <div class="home-section">Выбор автомобиля</div>
+      <div class="car-grid" id="home-car-grid">
+        <button class="car-card selected" data-car="vaz2107">
+          <div class="car-name">ВАЗ-2107 («Семёрка»)</div>
+          <div class="car-desc">Классический капот, хромированная решётка, басовитый звук мотора</div>
+        </button>
+        <button class="car-card" data-car="vaz2114">
+          <div class="car-name">ВАЗ-2114 («Четырнадцатая»)</div>
+          <div class="car-desc">Скошенный капот и оптика, более звонкий звук инжектора</div>
+        </button>
+      </div>
+
+      <div class="home-section">Локация</div>
+      <div class="grid-3" id="home-track-grid">
+        <button class="pick-btn selected" data-track="range">Автодром</button>
+        <button class="pick-btn" data-track="highway">Трасса</button>
+        <button class="pick-btn" data-track="country">Сельская дорога</button>
+      </div>
+
+      <div class="home-section">Погода и время суток</div>
+      <div class="grid-3" id="home-weather-grid">
+        <button class="pick-btn selected" data-weather="clear-day">Ясно · День</button>
+        <button class="pick-btn" data-weather="fog">Туман</button>
+        <button class="pick-btn" data-weather="night">Ночь</button>
+      </div>
+
+      <div class="home-section">Управление и скорость</div>
+      <div class="grid-2">
+        <div class="grid-2" id="home-auto-grid">
+          <button class="pick-btn selected" data-auto="manual">Руль без возврата</button>
+          <button class="pick-btn" data-auto="auto">Автоудержание полосы</button>
+        </div>
+        <div class="grid-2" id="home-unit-grid">
+          <button class="pick-btn selected" data-unit="kmh">км/ч</button>
+          <button class="pick-btn" data-unit="mph">mph</button>
+        </div>
+      </div>
+
+      <div class="home-bottom">
+        <div class="home-sub" id="home-selected-label">Выбрано: ВАЗ-2107 · Автодром</div>
+        <button class="btn-start-drive" id="btn-launch-game">ЕХАТЬ</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Верхняя панель -->
   <div class="top-bar">
     <div class="top-left">
       <div class="btn-row">
+        <button class="hud-btn" id="btn-home" title="Главное меню">🏠 МЕНЮ</button>
         <button class="hud-btn" id="btn-reset" title="Сбросить машину">↺</button>
         <button class="hud-btn" id="btn-steer-mode">⚙ КНОПКИ</button>
         <button class="hud-btn" id="btn-auto-drive">🤖 АВТО: ВЫКЛ</button>
-        <button class="hud-btn" id="btn-menu">☰ ВЫБОР</button>
+        <button class="hud-btn active-green" id="btn-sound">🔊 ЗВУК</button>
       </div>
       <div class="stats-row">
+        <div class="stat-pill" id="stat-car">ВАЗ-2107</div>
         <div class="stat-pill" id="stat-dist">0.0 км</div>
         <div class="stat-pill" id="stat-nostall">Без заглохания 0.0 / 10.0 км</div>
       </div>
@@ -422,53 +486,6 @@
     <div class="pedal-track">
       <div class="pedal-fill" id="fill-gas"></div>
       <div class="pedal-slider-cap" id="cap-gas"><span></span><span></span><span></span></div>
-    </div>
-  </div>
-
-  <!-- Меню выбора режима, трассы, погоды и настроек (без трафика) -->
-  <div class="menu-backdrop" id="menu-backdrop">
-    <div class="menu-card">
-      <div class="menu-header">
-        <div class="menu-title">ВЫБОР РЕЖИМА И НАСТРОЙКИ</div>
-        <button class="btn-close" id="btn-menu-close-top">✕</button>
-      </div>
-
-      <div class="menu-section-title">Локация / Трасса</div>
-      <div class="option-grid" id="opt-track">
-        <button class="opt-btn selected" data-val="range">Автодром</button>
-        <button class="opt-btn" data-val="highway">Трасса</button>
-        <button class="opt-btn" data-val="country">Сельская дорога</button>
-      </div>
-
-      <div class="menu-section-title">Погода и время суток</div>
-      <div class="option-grid" id="opt-weather">
-        <button class="opt-btn selected" data-val="clear-day">Ясно · День</button>
-        <button class="opt-btn" data-val="fog">Туман</button>
-        <button class="opt-btn" data-val="night">Ночь</button>
-      </div>
-
-      <div class="menu-section-title">Управление и параметры</div>
-      <div class="option-grid-2" id="opt-assist">
-        <button class="opt-btn" data-val="auto">Автоуправление: ВКЛ</button>
-        <button class="opt-btn selected" data-val="manual">Автоуправление: ВЫКЛ</button>
-      </div>
-
-      <div class="menu-section-title">Единицы скорости и зеркала</div>
-      <div class="option-grid-2">
-        <div class="option-grid-2" id="opt-unit">
-          <button class="opt-btn selected" data-val="kmh">км/ч</button>
-          <button class="opt-btn" data-val="mph">mph</button>
-        </div>
-        <div class="option-grid-2" id="opt-mirrors">
-          <button class="opt-btn selected" data-val="on">Зеркала: ВКЛ</button>
-          <button class="opt-btn" data-val="off">Зеркала: ВЫКЛ</button>
-        </div>
-      </div>
-
-      <div class="menu-footer">
-        <button class="btn-close" id="btn-menu-close">Закрыть</button>
-        <button class="btn-go" id="btn-menu-apply">Ехать</button>
-      </div>
     </div>
   </div>
 

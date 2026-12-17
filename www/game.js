@@ -26,7 +26,7 @@ syncMirrorSizes();
 // --- Сцена и свет ---
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7dd3fc);
-scene.fog = new THREE.Fog(0xbae6fd, 70, 260);
+scene.fog = new THREE.Fog(0xbae6fd, 75, 270);
 
 const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x3f6212, 1.15);
 scene.add(hemiLight);
@@ -37,33 +37,28 @@ sunLight.castShadow = true;
 scene.add(sunLight);
 
 // Камеры
-const cabinCam = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 300);
-const rearCam = new THREE.PerspectiveCamera(52, 156 / 50, 0.2, 180);
-const leftCam = new THREE.PerspectiveCamera(54, 112 / 64, 0.2, 180);
+const cabinCam = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 320);
+const rearCam = new THREE.PerspectiveCamera(52, 152 / 46, 0.2, 190);
+const leftCam = new THREE.PerspectiveCamera(54, 110 / 60, 0.2, 190);
 
 // --- Окружение, дорога, разметка, деревья и препятствия для габаритов ---
 const worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
-const grass = new THREE.Mesh(
-  new THREE.PlaneGeometry(600, 600),
-  new THREE.MeshStandardMaterial({ color: 0x4d7c2b, roughness: 0.95 })
-);
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x4d7c2b, roughness: 0.95 });
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(650, 650), grassMat);
 grass.rotation.x = -Math.PI / 2;
 grass.position.y = -0.03;
 worldGroup.add(grass);
 
 const roadWidth = 9.6;
-const roadLength = 420;
-const road = new THREE.Mesh(
-  new THREE.PlaneGeometry(roadWidth, roadLength),
-  new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.85 })
-);
+const roadLength = 440;
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.85 });
+const road = new THREE.Mesh(new THREE.PlaneGeometry(roadWidth, roadLength), roadMat);
 road.rotation.x = -Math.PI / 2;
 road.receiveShadow = true;
 worldGroup.add(road);
 
-// Обочина и белые краевые линии
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
 for (const side of [-1, 1]) {
   const edgeLine = new THREE.Mesh(new THREE.PlaneGeometry(0.18, roadLength), lineMat);
@@ -72,7 +67,6 @@ for (const side of [-1, 1]) {
   worldGroup.add(edgeLine);
 }
 
-// Осевая пунктирная разметка
 const dashGeo = new THREE.PlaneGeometry(0.16, 3.4);
 for (let z = -roadLength / 2 + 6; z < roadLength / 2 - 6; z += 7.5) {
   const dash = new THREE.Mesh(dashGeo, lineMat);
@@ -81,20 +75,18 @@ for (let z = -roadLength / 2 + 6; z < roadLength / 2 - 6; z += 7.5) {
   worldGroup.add(dash);
 }
 
-// Деревья и столбы вдоль трассы (чтобы хорошо ощущалась скорость и зеркала)
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
 const leavesMat = new THREE.MeshStandardMaterial({ color: 0x2f6b24, roughness: 0.85 });
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6 });
+const sceneryTrees = [];
 
-for (let z = -190; z <= 190; z += 22) {
+for (let z = -195; z <= 195; z += 22) {
   for (const side of [-1, 1]) {
-    // Столб ЛЭП у обочины
     const poleX = side * (roadWidth / 2 + 2.2);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.2, 8), poleMat);
     pole.position.set(poleX, 2.6, z);
     worldGroup.add(pole);
 
-    // Дерево чуть дальше
     const treeX = side * (roadWidth / 2 + 7.5 + (Math.abs(z) % 5));
     const tree = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 2.4, 8), trunkMat);
@@ -104,15 +96,14 @@ for (let z = -190; z <= 190; z += 22) {
     tree.add(trunk, crown);
     tree.position.set(treeX, 0, z + 8);
     worldGroup.add(tree);
+    sceneryTrees.push(tree);
   }
 }
 
-// Препятствия с проверкой габаритов кузова (OBB)
-const obstacles = []; // { x, z, halfW, halfD }
+const obstacles = [];
 const curbMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.7 });
 const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
 
-// Бордюры по краям дороги с разрывами для карманов
 for (let z = -180; z <= 180; z += 12) {
   if (Math.abs(z - 40) < 16 || Math.abs(z + 35) < 16) continue;
   for (const side of [-1, 1]) {
@@ -125,7 +116,6 @@ for (let z = -180; z <= 180; z += 12) {
   }
 }
 
-// Габаритные ворота и конусы на трассе
 const gatePositions = [
   [-3.4, 12], [-1.0, 12],
   [1.0, -18], [3.4, -18],
@@ -140,21 +130,20 @@ for (const [cx, cz] of gatePositions) {
   obstacles.push({ x: cx, z: cz, halfW: w / 2, halfD: d / 2 });
 }
 
-// --- 3D-салон автомобиля и руль ---
+// --- 3D-салон автомобиля и руль (вынесен вперёд/вверх от приборки, без пересечений) ---
 const car = new THREE.Group();
 scene.add(car);
 
 const hoodMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.25, roughness: 0.35 });
-const hood = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.12, 1.35), hoodMat);
-hood.position.set(0, 0.84, -1.35);
+const hood = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.12, 1.32), hoodMat);
+hood.position.set(0, 0.80, -1.42);
 car.add(hood);
 
-const dashMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.8 });
-const dashBoard = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.36, 0.55), dashMat);
-dashBoard.position.set(0, 0.92, -0.68);
+const dashMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.82 });
+const dashBoard = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.30, 0.46), dashMat);
+dashBoard.position.set(0, 0.86, -0.78);
 car.add(dashBoard);
 
-// Стойки лобового стекла и верхняя кромка крыши
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0x14181f, roughness: 0.75 });
 const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), pillarMat);
 leftPillar.position.set(-0.78, 1.28, -0.58);
@@ -172,29 +161,29 @@ const roofHeader = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.12, 0.24), pilla
 roofHeader.position.set(0, 1.56, -0.44);
 car.add(roofHeader);
 
-// Рулевое колесо в салоне (крутится строго синхронно с углом передних колёс!)
+// Рулевое колесо смещено ближе к водителю (z = -0.30) и чуть выше (y = 1.05), чтобы не уходить в приборку
 const cabinWheelPivot = new THREE.Group();
-cabinWheelPivot.position.set(-0.36, 1.07, -0.46);
-cabinWheelPivot.rotation.x = -0.38;
+cabinWheelPivot.position.set(-0.36, 1.05, -0.30);
+cabinWheelPivot.rotation.x = -0.32;
 car.add(cabinWheelPivot);
 
 const rimMesh = new THREE.Mesh(
-  new THREE.TorusGeometry(0.18, 0.022, 10, 28),
+  new THREE.TorusGeometry(0.165, 0.02, 10, 28),
   new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.6 })
 );
 cabinWheelPivot.add(rimMesh);
 
 const spokeMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.34, 0.032, 0.024),
+  new THREE.BoxGeometry(0.31, 0.028, 0.02),
   new THREE.MeshStandardMaterial({ color: 0x262c36, roughness: 0.5 })
 );
 cabinWheelPivot.add(spokeMesh);
 
 const yellowTopMark = new THREE.Mesh(
-  new THREE.BoxGeometry(0.018, 0.048, 0.048),
+  new THREE.BoxGeometry(0.018, 0.042, 0.042),
   new THREE.MeshBasicMaterial({ color: 0xfacc15 })
 );
-yellowTopMark.position.set(0, 0.18, 0);
+yellowTopMark.position.set(0, 0.165, 0);
 cabinWheelPivot.add(yellowTopMark);
 
 // --- Физические константы и состояние ---
@@ -205,13 +194,13 @@ const wheelRadius = 0.34;
 const maxSteerRad = THREE.MathUtils.degToRad(34);
 
 const gearRatios = {
-  'R': -13.8,
+  'R': -13.2,
   'N': 0,
-  '1': 14.5,
-  '2': 8.9,
-  '3': 6.1,
-  '4': 4.4,
-  '5': 3.3
+  '1': 13.8,
+  '2': 8.6,
+  '3': 5.9,
+  '4': 4.3,
+  '5': 3.2
 };
 
 const state = {
@@ -220,19 +209,24 @@ const state = {
   yaw: 0,
   vx: 0,
   vz: 0,
-  steerAngle: 0,       // без автовозврата!
+  steerAngle: 0,
   gear: 'N',
   engineRunning: true,
   stalled: false,
   rpm: 850,
-  handbrake: true,     // при старте затянут ручник (P), как на референсе
+  handbrake: true,
   totalMeters: 0,
   noStallMeters: 0,
   hitCooldown: 0,
-  steerMode: 'buttons' // 'buttons' или 'wheel'
+  steerMode: 'buttons',
+  autoDrive: false,
+  track: 'range',
+  weather: 'clear-day',
+  unit: 'kmh',
+  mirrorsOn: true
 };
 
-// Значения педалей от 0.0 до 1.0 (0 = отпущена, 1 = полностью нажата в пол)
+// pedals[key]: 0.0 = отпущена, 1.0 = полностью нажата вверх по шкале
 const pedals = {
   clutch: 0,
   brake: 0,
@@ -250,6 +244,7 @@ const keyInput = {
 // --- UI-элементы ---
 const topGearEl = document.getElementById('top-gear');
 const topSpeedEl = document.getElementById('top-speed');
+const topUnitEl = document.getElementById('top-unit');
 const dashGearEl = document.getElementById('dash-gear');
 const dashSpeedEl = document.getElementById('dash-speed');
 const dashRpmFillEl = document.getElementById('dash-rpm-fill');
@@ -260,20 +255,54 @@ const badgeHandbrakeEl = document.getElementById('badge-handbrake');
 const hintTextEl = document.getElementById('hint-text');
 const btnStartEl = document.getElementById('btn-start');
 const btnHandbrakeEl = document.getElementById('btn-handbrake');
+const btnAutoDriveEl = document.getElementById('btn-auto-drive');
 const hitBorderEl = document.getElementById('hit-border');
+const rearMirrorFrameEl = document.getElementById('rear-mirror-frame');
+const leftMirrorWrapEl = document.getElementById('left-mirror-wrap');
 
-// --- Плавные вертикальные педали (тач / мышь) ---
-function bindVerticalPedal(boxId, fillId, pedalKey) {
+// --- Подвижные педали: заливка + накладка-педаль двигаются по высоте шкалы ---
+const pedalUI = {
+  clutch: {
+    track: document.querySelector('#pedal-clutch .pedal-track'),
+    fill: document.getElementById('fill-clutch'),
+    cap: document.getElementById('cap-clutch')
+  },
+  brake: {
+    track: document.querySelector('#pedal-brake .pedal-track'),
+    fill: document.getElementById('fill-brake'),
+    cap: document.getElementById('cap-brake')
+  },
+  gas: {
+    track: document.querySelector('#pedal-gas .pedal-track'),
+    fill: document.getElementById('fill-gas'),
+    cap: document.getElementById('cap-gas')
+  }
+};
+
+function renderPedalVisual(key) {
+  const val = THREE.MathUtils.clamp(pedals[key], 0, 1);
+  const ui = pedalUI[key];
+  ui.fill.style.height = `${Math.round(val * 100)}%`;
+  const trackH = ui.track.clientHeight || 160;
+  const capH = ui.cap.offsetHeight || 28;
+  const travel = Math.max(0, trackH - capH - 4);
+  ui.cap.style.bottom = `${Math.round(2 + val * travel)}px`;
+}
+
+function setPedalValue(key, val) {
+  pedals[key] = THREE.MathUtils.clamp(val, 0, 1);
+  renderPedalVisual(key);
+}
+
+function bindVerticalPedal(boxId, pedalKey) {
   const box = document.getElementById(boxId);
-  const fill = document.getElementById(fillId);
+  const track = box.querySelector('.pedal-track');
   let activePointer = null;
 
   function updateFromEvent(e) {
-    const rect = box.getBoundingClientRect();
-    // Чем выше палец по шкале, тем сильнее нажата педаль (от 0 снизу до 1 сверху)
+    const rect = track.getBoundingClientRect();
     const rel = 1 - (e.clientY - rect.top) / rect.height;
-    pedals[pedalKey] = THREE.MathUtils.clamp(rel, 0, 1);
-    fill.style.height = Math.round(pedals[pedalKey] * 100) + '%';
+    setPedalValue(pedalKey, rel);
   }
 
   box.addEventListener('pointerdown', (e) => {
@@ -291,25 +320,24 @@ function bindVerticalPedal(boxId, fillId, pedalKey) {
   const release = (e) => {
     if (e.pointerId !== activePointer) return;
     activePointer = null;
-    pedals[pedalKey] = 0;
-    fill.style.height = '0%';
+    setPedalValue(pedalKey, 0);
   };
 
   box.addEventListener('pointerup', release);
   box.addEventListener('pointercancel', release);
 }
 
-bindVerticalPedal('pedal-clutch', 'fill-clutch', 'clutch');
-bindVerticalPedal('pedal-brake', 'fill-brake', 'brake');
-bindVerticalPedal('pedal-gas', 'fill-gas', 'gas');
+bindVerticalPedal('pedal-clutch', 'clutch');
+bindVerticalPedal('pedal-brake', 'brake');
+bindVerticalPedal('pedal-gas', 'gas');
+['clutch', 'brake', 'gas'].forEach(renderPedalVisual);
 
-// --- H-образная КПП (нажатие или проведение пальцем по сетке) ---
+// --- H-образная КПП ---
 const hShifter = document.getElementById('h-shifter');
 const gearNodes = Array.from(document.querySelectorAll('.gear-node'));
 
 function setGear(newGear) {
-  // Переключение передач разрешаем при выжатом сцеплении (> 0.55) или через нейтраль
-  if (newGear !== 'N' && state.gear !== newGear && pedals.clutch < 0.55) {
+  if (newGear !== 'N' && state.gear !== newGear && pedals.clutch < 0.45) {
     showTempHint('Выжми сцепление перед включением передачи!', true);
     return;
   }
@@ -352,24 +380,24 @@ hShifter.addEventListener('pointerup', (e) => {
   if (e.pointerId === shifterPointer) shifterPointer = null;
 });
 
-// --- Кнопки верхней панели: START, Ручник (P), Сброс, Режим руля ---
+// --- Кнопки верхней панели ---
 function syncEngineAndBrakeButtons() {
   btnStartEl.classList.toggle('active-green', state.engineRunning);
   btnStartEl.classList.toggle('active-orange', !state.engineRunning);
   btnHandbrakeEl.classList.toggle('active-orange', state.handbrake);
   badgeHandbrakeEl.classList.toggle('hidden', !state.handbrake);
+  btnAutoDriveEl.classList.toggle('active-blue', state.autoDrive);
+  btnAutoDriveEl.textContent = state.autoDrive ? '🤖 АВТО: ВКЛ' : '🤖 АВТО: ВЫКЛ';
 }
 syncEngineAndBrakeButtons();
 
 btnStartEl.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (state.engineRunning) {
-    // Заглушить двигатель
     state.engineRunning = false;
     state.rpm = 0;
   } else {
-    // Завести можно на нейтрали или с выжатым сцеплением (> 0.65)
-    if (state.gear === 'N' || pedals.clutch > 0.65) {
+    if (state.gear === 'N' || pedals.clutch > 0.55) {
       state.engineRunning = true;
       state.stalled = false;
       state.rpm = 950;
@@ -386,12 +414,23 @@ btnHandbrakeEl.addEventListener('pointerdown', (e) => {
   syncEngineAndBrakeButtons();
 });
 
+btnAutoDriveEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  state.autoDrive = !state.autoDrive;
+  syncEngineAndBrakeButtons();
+  showTempHint(
+    state.autoDrive
+      ? 'Автоуправление включено: машина сама удерживает полосу'
+      : 'Автоуправление выключено: руль без автовозврата'
+  );
+});
+
 document.getElementById('btn-reset').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   resetCar();
 });
 
-// Переключение между кнопками руля и круглым рулём (оба варианта БЕЗ автовозврата)
+// Переключение между кнопками руля и круглым рулём (без автовозврата)
 const steerButtonsWrap = document.getElementById('steer-buttons');
 const wheelOverlay = document.getElementById('wheel-overlay');
 const btnSteerMode = document.getElementById('btn-steer-mode');
@@ -410,7 +449,6 @@ btnSteerMode.addEventListener('pointerdown', (e) => {
   }
 });
 
-// Кнопки влево / вправо (удерживаешь — крутит, отпустил — угол остаётся!)
 function bindHoldBtn(id, key) {
   const el = document.getElementById(id);
   const down = (e) => { e.preventDefault(); keyInput[key] = true; el.classList.add('pressed'); };
@@ -423,7 +461,6 @@ function bindHoldBtn(id, key) {
 bindHoldBtn('btn-left', 'left');
 bindHoldBtn('btn-right', 'right');
 
-// Экранный круглый руль (тянешь по кругу — угол фиксируется там, где отпустил)
 let wheelPointer = null;
 let lastWheelAngle = 0;
 
@@ -443,8 +480,6 @@ wheelOverlay.addEventListener('pointermove', (e) => {
   if (delta > Math.PI) delta -= Math.PI * 2;
   if (delta < -Math.PI) delta += Math.PI * 2;
   lastWheelAngle = curAngle;
-
-  // Переводим поворот экранного руля (до 450°) в угол передних колёс
   state.steerAngle = THREE.MathUtils.clamp(state.steerAngle - delta * 0.24, -maxSteerRad, maxSteerRad);
 });
 
@@ -452,7 +487,6 @@ wheelOverlay.addEventListener('pointerup', (e) => {
   if (e.pointerId === wheelPointer) wheelPointer = null;
 });
 
-// Клавиатура (если вдруг подключена внешняя или тестируешь в браузере)
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyA' || e.code === 'ArrowLeft') keyInput.left = true;
   if (e.code === 'KeyD' || e.code === 'ArrowRight') keyInput.right = true;
@@ -473,7 +507,114 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keyInput.clutch = false;
 });
 
-// Временные подсказки
+// --- Меню выбора трассы, погоды, автоуправления, единиц и зеркал ---
+const menuBackdrop = document.getElementById('menu-backdrop');
+const draftOptions = {
+  track: state.track,
+  weather: state.weather,
+  auto: state.autoDrive ? 'auto' : 'manual',
+  unit: state.unit,
+  mirrors: state.mirrorsOn ? 'on' : 'off'
+};
+
+function syncOptionButtons(groupId, activeVal) {
+  const buttons = document.querySelectorAll(`#${groupId} .opt-btn`);
+  buttons.forEach((btn) => btn.classList.toggle('selected', btn.dataset.val === activeVal));
+}
+
+function bindOptionGroup(groupId, key) {
+  const buttons = document.querySelectorAll(`#${groupId} .opt-btn`);
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftOptions[key] = btn.dataset.val;
+      syncOptionButtons(groupId, draftOptions[key]);
+    });
+  });
+}
+
+bindOptionGroup('opt-track', 'track');
+bindOptionGroup('opt-weather', 'weather');
+bindOptionGroup('opt-assist', 'auto');
+bindOptionGroup('opt-unit', 'unit');
+bindOptionGroup('opt-mirrors', 'mirrors');
+
+function openMenu() {
+  draftOptions.track = state.track;
+  draftOptions.weather = state.weather;
+  draftOptions.auto = state.autoDrive ? 'auto' : 'manual';
+  draftOptions.unit = state.unit;
+  draftOptions.mirrors = state.mirrorsOn ? 'on' : 'off';
+  syncOptionButtons('opt-track', draftOptions.track);
+  syncOptionButtons('opt-weather', draftOptions.weather);
+  syncOptionButtons('opt-assist', draftOptions.auto);
+  syncOptionButtons('opt-unit', draftOptions.unit);
+  syncOptionButtons('opt-mirrors', draftOptions.mirrors);
+  menuBackdrop.classList.add('open');
+}
+
+function closeMenu() {
+  menuBackdrop.classList.remove('open');
+}
+
+function applyEnvironmentSettings() {
+  if (state.weather === 'clear-day') {
+    scene.background = new THREE.Color(0x7dd3fc);
+    scene.fog = new THREE.Fog(0xbae6fd, 75, 270);
+    hemiLight.intensity = 1.15;
+    sunLight.intensity = 1.45;
+  } else if (state.weather === 'fog') {
+    scene.background = new THREE.Color(0xcbd5e1);
+    scene.fog = new THREE.Fog(0xcbd5e1, 18, 95);
+    hemiLight.intensity = 0.85;
+    sunLight.intensity = 0.75;
+  } else if (state.weather === 'night') {
+    scene.background = new THREE.Color(0x0f172a);
+    scene.fog = new THREE.Fog(0x0f172a, 35, 150);
+    hemiLight.intensity = 0.45;
+    sunLight.intensity = 0.35;
+  }
+
+  if (state.track === 'range') {
+    grassMat.color.setHex(0x4d7c2b);
+    roadMat.color.setHex(0x2b3038);
+    sceneryTrees.forEach((t, idx) => { t.visible = idx % 2 === 0; });
+  } else if (state.track === 'highway') {
+    grassMat.color.setHex(0x3f6212);
+    roadMat.color.setHex(0x1f242c);
+    sceneryTrees.forEach((t) => { t.visible = true; });
+  } else if (state.track === 'country') {
+    grassMat.color.setHex(0x65a30d);
+    roadMat.color.setHex(0x373c44);
+    sceneryTrees.forEach((t) => { t.visible = true; });
+  }
+
+  state.mirrorsOn = draftOptions.mirrors === 'on';
+  rearMirrorFrameEl.classList.toggle('hidden', !state.mirrorsOn);
+  leftMirrorWrapEl.classList.toggle('hidden', !state.mirrorsOn);
+
+  state.unit = draftOptions.unit;
+  topUnitEl.textContent = state.unit === 'mph' ? 'mph' : 'км/ч';
+}
+
+document.getElementById('btn-menu').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  openMenu();
+});
+document.getElementById('btn-menu-close').addEventListener('click', closeMenu);
+document.getElementById('btn-menu-close-top').addEventListener('click', closeMenu);
+document.getElementById('btn-menu-apply').addEventListener('click', () => {
+  state.track = draftOptions.track;
+  state.weather = draftOptions.weather;
+  state.autoDrive = draftOptions.auto === 'auto';
+  applyEnvironmentSettings();
+  syncEngineAndBrakeButtons();
+  closeMenu();
+  showTempHint('Настройки применены');
+});
+
+applyEnvironmentSettings();
+
+// --- Подсказки и сброс ---
 let tempHintTimer = 0;
 let tempHintText = '';
 let tempHintWarn = false;
@@ -567,36 +708,47 @@ function stepPhysics(dt) {
   state.hitCooldown = Math.max(0, state.hitCooldown - dt);
   tempHintTimer = Math.max(0, tempHintTimer - dt);
 
-  // Клавиатурный дублёр педалей
-  if (keyInput.clutch) pedals.clutch = Math.min(1, pedals.clutch + 6 * dt);
-  if (keyInput.brake) pedals.brake = Math.min(1, pedals.brake + 8 * dt);
-  if (keyInput.gas) pedals.gas = Math.min(1, pedals.gas + 7 * dt);
-
-  // 1. Руление: поворот без возврата в ноль
-  const steerSpeed = THREE.MathUtils.degToRad(62);
-  if (keyInput.left && !keyInput.right) {
-    state.steerAngle = Math.min(maxSteerRad, state.steerAngle + steerSpeed * dt);
-  } else if (keyInput.right && !keyInput.left) {
-    state.steerAngle = Math.max(-maxSteerRad, state.steerAngle - steerSpeed * dt);
+  // Клавиатурный дублёр педалей с обновлением подвижных накладок
+  let pedalsChanged = false;
+  if (keyInput.clutch) { pedals.clutch = Math.min(1, pedals.clutch + 4.5 * dt); pedalsChanged = true; }
+  if (keyInput.brake)  { pedals.brake  = Math.min(1, pedals.brake + 6 * dt);    pedalsChanged = true; }
+  if (keyInput.gas)    { pedals.gas    = Math.min(1, pedals.gas + 5.5 * dt);    pedalsChanged = true; }
+  if (pedalsChanged) {
+    ['clutch', 'brake', 'gas'].forEach(renderPedalVisual);
   }
 
-  // Поворачиваем руль в салоне и оверлей-руль пропорционально углу колёс
-  const wheelVisualRot = (state.steerAngle / maxSteerRad) * THREE.MathUtils.degToRad(420);
+  // 1. Руление: либо автоудержание полосы (АВТО), либо ручной угол без автовозврата
+  if (state.autoDrive) {
+    // Плавно ведём к текущей полосе (левая -2.1 или правая +2.1) и выравниваем курс
+    const targetLaneX = state.x > 0.2 ? 2.1 : -2.1;
+    const xErr = targetLaneX - state.x;
+    const desiredHeading = THREE.MathUtils.clamp(xErr * 0.22, -0.24, 0.24);
+    const headingErr = desiredHeading - state.yaw;
+    const targetSteer = THREE.MathUtils.clamp(headingErr * 1.45, -maxSteerRad * 0.65, maxSteerRad * 0.65);
+    state.steerAngle += (targetSteer - state.steerAngle) * Math.min(1, 8 * dt);
+  } else {
+    const steerSpeed = THREE.MathUtils.degToRad(58);
+    if (keyInput.left && !keyInput.right) {
+      state.steerAngle = Math.min(maxSteerRad, state.steerAngle + steerSpeed * dt);
+    } else if (keyInput.right && !keyInput.left) {
+      state.steerAngle = Math.max(-maxSteerRad, state.steerAngle - steerSpeed * dt);
+    }
+  }
+
+  const wheelVisualRot = (state.steerAngle / maxSteerRad) * THREE.MathUtils.degToRad(380);
   cabinWheelPivot.rotation.z = wheelVisualRot;
   wheelOverlay.style.transform = `rotate(${-THREE.MathUtils.radToDeg(wheelVisualRot)}deg)`;
 
-  // 2. Сцепление и зона схватывания
-  // pedals.clutch: 1.0 = выжато (разомкнуто), 0.0 = полностью отпущено (сомкнуто)
-  // Жёлтая зона схватывания на шкале: от 0.32 до 0.60
+  // 2. Сцепление и жёлтая зона схватывания (0.30..0.60)
+  // pedals.clutch: 1.0 = выжато (разомкнуто), 0.0 = отпущено (сомкнуто)
   const clutchPos = pedals.clutch;
-  let engagement = 0; // 0 = полностью выжато, 1 = полностью сомкнуто
+  let engagement = 0;
   if (clutchPos >= 0.60) {
     engagement = 0;
-  } else if (clutchPos <= 0.32) {
+  } else if (clutchPos <= 0.30) {
     engagement = 1;
   } else {
-    // Плавный линейный захват внутри жёлтой зоны
-    engagement = (0.60 - clutchPos) / (0.60 - 0.32);
+    engagement = (0.60 - clutchPos) / (0.60 - 0.30);
   }
 
   const ratio = gearRatios[state.gear] || 0;
@@ -611,60 +763,45 @@ function stepPhysics(dt) {
   const throttle = pedals.gas;
   const totalBrake = Math.max(pedals.brake, state.handbrake ? 0.92 : 0);
 
-  // 3. Обороты двигателя и проверка заглохания
+  // 3. Обороты и более мягкая логика заглохания (чтобы не глохло без повода на передаче)
   if (!state.engineRunning) {
-    state.rpm = Math.max(0, state.rpm - 2400 * dt);
+    state.rpm = Math.max(0, state.rpm - 2200 * dt);
   } else {
     const wheelRpm = (vForward / (2 * Math.PI * wheelRadius)) * 60 * ratio;
-    const freeRpmTarget = 850 + throttle * 5650;
+    const freeRpmTarget = 850 + throttle * 5400;
 
-    if (ratio === 0 || engagement < 0.05) {
-      // Мотор отвязан от колёс
-      state.rpm += (freeRpmTarget - state.rpm) * Math.min(1, 9 * dt);
+    if (ratio === 0 || engagement < 0.04) {
+      state.rpm += (freeRpmTarget - state.rpm) * Math.min(1, 8.5 * dt);
     } else {
-      // Мотор связан с колёсами через сцепление
-      const coupledRpm = Math.max(350, wheelRpm + throttle * 2100 * (1 - engagement * 0.65));
-      state.rpm += (coupledRpm - state.rpm) * Math.min(1, (4 + engagement * 12) * dt);
+      const coupledRpm = Math.max(480, Math.abs(wheelRpm) + throttle * 2000 * (1 - engagement * 0.55));
+      state.rpm += (coupledRpm - state.rpm) * Math.min(1, (3.5 + engagement * 9) * dt);
 
-      // Сценарий А: Остановились на передаче (или упёрлись в ручник/тормоз) и НЕ выжали сцепление
-      if (Math.abs(vForward) < 0.75 && engagement > 0.65 && throttle < 0.25) {
-        stallEngine('Двигатель заглох! Выжимай сцепление перед полной остановкой');
-      }
-      // Сценарий Б: Резко бросили сцепление при трогании с места без газа
-      else if (Math.abs(vForward) < 1.3 && engagement > 0.78 && throttle < 0.28) {
-        stallEngine('Заглох! Плавно веди сцепление в жёлтой зоне с подгазовкой');
-      }
-      // Сценарий В: Обороты упали критически низко под нагрузкой
-      else if (state.rpm < 460 && engagement > 0.6) {
-        stallEngine('Обороты упали — мотор заглох! Выжми сцепление и нажми START');
+      // Глохнем только при полной остановке на передаче с почти отпущенным сцеплением (>0.82) без газа и без ручника
+      if (!state.handbrake && Math.abs(vForward) < 0.25 && engagement > 0.82 && throttle < 0.15) {
+        stallEngine('Двигатель заглох! Выжимай сцепление при остановке');
       }
     }
   }
 
-  // 4. Тяга от двигателя на ведущие колёса
+  // 4. Тяга двигателя
   let driveForce = 0;
   if (state.engineRunning && ratio !== 0 && engagement > 0.02) {
-    const torqueCurve = state.rpm > 800 ? Math.min(1.25, 0.55 + (state.rpm - 800) / 3600) : 0.35;
-    // Даже на холостых при плавном отпускании сцепления машина чуть ползёт вперёд/назад
-    const effectiveThrottle = Math.max(throttle, 0.14);
-    driveForce = Math.sign(ratio) * effectiveThrottle * engagement * torqueCurve * Math.abs(ratio) * 235;
+    const torqueCurve = state.rpm > 780 ? Math.min(1.2, 0.65 + (state.rpm - 780) / 3800) : 0.45;
+    const effectiveThrottle = Math.max(throttle, 0.22);
+    driveForce = Math.sign(ratio) * effectiveThrottle * engagement * torqueCurve * Math.abs(ratio) * 245;
   }
 
-  // Тормоз и сопротивление качению
-  const brakeDecel = (totalBrake * 9800) / 1350;
+  const brakeDecel = (totalBrake * 9600) / 1350;
   if (Math.abs(vForward) > 0.12) {
     vForward -= Math.sign(vForward) * brakeDecel * dt;
   } else if (totalBrake > 0.1 && Math.abs(driveForce) < 1200) {
     vForward = 0;
   }
 
-  vForward -= vForward * (0.24 + Math.abs(vForward) * 0.012) * dt;
+  vForward -= vForward * (0.20 + Math.abs(vForward) * 0.01) * dt;
   vForward += (driveForce / 1350) * dt;
-
-  // Боковое сцепление шин (без искусственной привязки к оси дороги)
   vLateral -= vLateral * Math.min(1, 10 * dt);
 
-  // Поворот кузова
   if (Math.abs(vForward) > 0.06 && Math.abs(state.steerAngle) > 0.001) {
     const turnRate = (vForward / wheelbase) * Math.tan(state.steerAngle);
     state.yaw -= turnRate * dt;
@@ -684,7 +821,7 @@ function stepPhysics(dt) {
   state.x += state.vx * dt;
   state.z += state.vz * dt;
 
-  // 5. Проверка габаритов кузова по бордюрам и конусам
+  // 5. Проверка габаритов
   const corners = getCarCorners(state.x, state.z, state.yaw);
   let hit = false;
   for (const obs of obstacles) {
@@ -713,47 +850,45 @@ function stepPhysics(dt) {
     }
   }
 
-  // Бесконечная закольцовка по трассе Z, чтобы можно было ехать сколь угодно долго
   if (state.z < -175) state.z += 340;
   if (state.z > 175) state.z -= 340;
 
-  // Обновляем позицию 3D-машины и камер
   car.position.set(state.x, 0, state.z);
   car.rotation.y = state.yaw;
 
-  // Камера водителя (левый руль)
+  // Камера водителя (чуть выше и ближе, чтобы руль и приборка были на виду)
   cabinCam.position.set(
-    state.x - 0.36 * rightX - 0.12 * newFwdX,
-    1.28,
-    state.z - 0.36 * rightZ - 0.12 * newFwdZ
+    state.x - 0.36 * rightX - 0.04 * newFwdX,
+    1.33,
+    state.z - 0.36 * rightZ - 0.04 * newFwdZ
   );
   cabinCam.lookAt(
-    state.x - 0.36 * rightX + newFwdX * 22,
-    1.12,
-    state.z - 0.36 * rightZ + newFwdZ * 22
+    state.x - 0.36 * rightX + newFwdX * 24,
+    1.10,
+    state.z - 0.36 * rightZ + newFwdZ * 24
   );
 
-  // Салонное зеркало заднего вида
-  rearCam.position.set(state.x, 1.44, state.z);
-  rearCam.lookAt(state.x - newFwdX * 30, 1.15, state.z - newFwdZ * 30);
+  if (state.mirrorsOn) {
+    rearCam.position.set(state.x, 1.44, state.z);
+    rearCam.lookAt(state.x - newFwdX * 30, 1.15, state.z - newFwdZ * 30);
 
-  // Левое боковое зеркало
-  const leftMirPos = new THREE.Vector3(
-    state.x - 1.02 * rightX + 0.45 * newFwdX,
-    1.08,
-    state.z - 1.02 * rightZ + 0.45 * newFwdZ
-  );
-  leftCam.position.copy(leftMirPos);
-  leftCam.lookAt(
-    leftMirPos.x - newFwdX * 28 - rightX * 3.0,
-    0.92,
-    leftMirPos.z - newFwdZ * 28 - rightZ * 3.0
-  );
+    const leftMirPos = new THREE.Vector3(
+      state.x - 1.02 * rightX + 0.45 * newFwdX,
+      1.08,
+      state.z - 1.02 * rightZ + 0.45 * newFwdZ
+    );
+    leftCam.position.copy(leftMirPos);
+    leftCam.lookAt(
+      leftMirPos.x - newFwdX * 28 - rightX * 3.0,
+      0.92,
+      leftMirPos.z - newFwdZ * 28 - rightZ * 3.0
+    );
+  }
 
-  // Обновляем HUD и подсказки
-  const speedKmh = Math.round(Math.hypot(state.vx, state.vz) * 3.6);
-  topSpeedEl.textContent = speedKmh;
-  dashSpeedEl.textContent = speedKmh;
+  const speedMs = Math.hypot(state.vx, state.vz);
+  const speedDisplay = Math.round(state.unit === 'mph' ? speedMs * 2.23694 : speedMs * 3.6);
+  topSpeedEl.textContent = speedDisplay;
+  dashSpeedEl.textContent = speedDisplay;
 
   const rpmInt = Math.round(state.rpm);
   dashRpmTxtEl.textContent = `${rpmInt} об/м`;
@@ -763,7 +898,7 @@ function stepPhysics(dt) {
   statDistEl.textContent = `${(state.totalMeters / 1000).toFixed(1)} км`;
   statNoStallEl.textContent = `Без заглохания ${(state.noStallMeters / 1000).toFixed(1)} / 10.0 км`;
 
-  updateContextHint(speedKmh);
+  updateContextHint(Math.round(speedMs * 3.6));
 }
 
 function updateContextHint(speedKmh) {
@@ -782,15 +917,14 @@ function updateContextHint(speedKmh) {
   } else if (state.gear === 'N') {
     hintTextEl.textContent = 'Выжми сцепление и включи 1-ю передачу';
   } else if (speedKmh < 3 && pedals.clutch > 0.6) {
-    hintTextEl.textContent = 'Дай немного газа и плавно отпускай сцепление в жёлтую зону';
-  } else if (speedKmh < 6 && pedals.clutch >= 0.32 && pedals.clutch <= 0.60) {
-    hintTextEl.textContent = 'Точка схватывания! Плавно добавляй газ и отпускай сцепление';
+    hintTextEl.textContent = 'Дай газа и плавно отпускай сцепление в жёлтую зону';
+  } else if (speedKmh < 8 && pedals.clutch >= 0.30 && pedals.clutch <= 0.60) {
+    hintTextEl.textContent = 'Зона схватывания! Добавляй газ и отпускай сцепление';
   } else {
-    hintTextEl.textContent = `Передача ${state.gear} · Следи за габаритами и зеркалами`;
+    hintTextEl.textContent = `Передача ${state.gear}${state.autoDrive ? ' · АВТО' : ''} · Следи за габаритами`;
   }
 }
 
-// --- Основной цикл рендера ---
 let lastTime = performance.now();
 function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -799,8 +933,10 @@ function animate(now) {
   stepPhysics(dt);
 
   renderer.render(scene, cabinCam);
-  rearRenderer.render(scene, rearCam);
-  leftRenderer.render(scene, leftCam);
+  if (state.mirrorsOn) {
+    rearRenderer.render(scene, rearCam);
+    leftRenderer.render(scene, leftCam);
+  }
 
   requestAnimationFrame(animate);
 }
@@ -811,4 +947,5 @@ window.addEventListener('resize', () => {
   cabinCam.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   syncMirrorSizes();
+  ['clutch', 'brake', 'gas'].forEach(renderPedalVisual);
 });

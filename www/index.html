@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Driving Sim 3D</title>
+  <title>СЦЕПЛЕНИЕ — 3D Симулятор</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #141920;
+      overflow: hidden; background: #12171f;
       font-family: system-ui, -apple-system, sans-serif;
       color: #f8fafc;
     }
     #scene-container { position: fixed; inset: 0; z-index: 1; }
 
-    /* Вспышка при касании габаритов */
     .hit-border {
       position: fixed; inset: 0; z-index: 5; pointer-events: none;
       border: 6px solid rgba(239, 68, 68, 0);
@@ -22,7 +21,7 @@
     }
     .hit-border.active { border-color: rgba(239, 68, 68, 0.9); }
 
-    /* Верхняя панель управления */
+    /* Верхняя панель */
     .top-bar {
       position: fixed; top: 8px; left: 10px; right: 10px;
       z-index: 10; display: flex; justify-content: space-between; align-items: flex-start;
@@ -31,102 +30,107 @@
     .top-left, .top-right {
       display: flex; flex-direction: column; gap: 6px; pointer-events: auto;
     }
-    .btn-row { display: flex; gap: 6px; align-items: center; }
+    .btn-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
     .hud-btn {
-      height: 36px; padding: 0 12px;
-      background: rgba(30, 36, 44, 0.82);
-      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      height: 36px; padding: 0 11px;
+      background: rgba(28, 34, 44, 0.84);
+      border: 1.5px solid rgba(255, 255, 255, 0.26);
       border-radius: 8px; color: #f8fafc;
-      font-size: 13px; font-weight: 700; letter-spacing: 0.03em;
-      display: flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.03em;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
       cursor: pointer; touch-action: manipulation;
       backdrop-filter: blur(4px);
     }
     .hud-btn:active { transform: scale(0.96); }
     .hud-btn.active-orange {
-      background: rgba(154, 52, 18, 0.88);
+      background: rgba(154, 52, 18, 0.9);
       border-color: #fb923c; color: #ffedd5;
     }
     .hud-btn.active-green {
-      background: rgba(21, 128, 61, 0.88);
+      background: rgba(21, 128, 61, 0.9);
       border-color: #4ade80; color: #dcfce7;
     }
+    .hud-btn.active-blue {
+      background: rgba(3, 105, 161, 0.92);
+      border-color: #7dd3fc; color: #e0f2fe;
+    }
 
-    .stats-row { display: flex; gap: 6px; }
+    .stats-row { display: flex; gap: 6px; flex-wrap: wrap; }
     .stat-pill {
       padding: 3px 9px; border-radius: 999px;
-      background: rgba(20, 25, 32, 0.78);
+      background: rgba(18, 23, 30, 0.8);
       border: 1px solid rgba(255, 255, 255, 0.18);
       font-size: 11px; font-weight: 600; color: #e2e8f0;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Центральная верхняя плашка: передача и скорость */
+    /* Центр сверху: передача, скорость и салонное зеркало */
     .top-center {
-      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
       pointer-events: none;
     }
     .speed-gear-box {
-      display: flex; align-items: center; gap: 22px;
-      padding: 6px 22px;
-      background: rgba(34, 42, 52, 0.72);
+      display: flex; align-items: center; gap: 20px;
+      padding: 5px 20px;
+      background: rgba(30, 38, 48, 0.78);
       border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 10px; backdrop-filter: blur(6px);
     }
     .top-gear {
-      font-size: 28px; font-weight: 800; color: #38bdf8;
-      border-bottom: 3px solid #38bdf8; line-height: 1.05; min-width: 24px; text-align: center;
+      font-size: 26px; font-weight: 800; color: #facc15;
+      border-bottom: 3px solid #38bdf8; line-height: 1.05; min-width: 22px; text-align: center;
     }
-    .top-speed-wrap { display: flex; align-items: baseline; gap: 6px; }
-    .top-speed { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .top-unit { font-size: 12px; color: #cbd5e1; font-weight: 600; }
+    .top-speed-wrap { display: flex; align-items: baseline; gap: 5px; }
+    .top-speed { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .top-unit { font-size: 11px; color: #cbd5e1; font-weight: 600; }
 
-    /* Салонное зеркало заднего вида */
     .rear-mirror-frame {
-      width: 156px; height: 50px;
-      border: 3px solid #181c22; border-radius: 6px;
+      width: 152px; height: 46px;
+      border: 3px solid #151920; border-radius: 6px;
       background: #0b0f14; overflow: hidden;
       box-shadow: 0 4px 12px rgba(0,0,0,0.6);
     }
+    .rear-mirror-frame.hidden { display: none; }
     .rear-mirror-frame canvas { width: 100%; height: 100%; display: block; }
 
     /* Левое боковое зеркало */
     .left-mirror-wrap {
-      position: fixed; left: 21%; top: 47%;
-      width: 112px; height: 64px; z-index: 6; pointer-events: none;
-      border: 4px solid #262c34; border-radius: 14px 10px 10px 14px;
+      position: fixed; left: 22%; top: 47%;
+      width: 110px; height: 60px; z-index: 6; pointer-events: none;
+      border: 4px solid #242a32; border-radius: 14px 10px 10px 14px;
       background: #0b0f14; overflow: hidden;
       box-shadow: 0 6px 18px rgba(0,0,0,0.55);
     }
+    .left-mirror-wrap.hidden { display: none; }
     .left-mirror-wrap canvas { width: 100%; height: 100%; display: block; }
 
-    /* Плашки статуса и подсказки по центру */
+    /* Подсказки ниже салонного зеркала, чтобы не перекрывались */
     .hint-stack {
-      position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
-      z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 5px;
-      pointer-events: none; width: max-content; max-width: 72vw;
+      position: fixed; top: 136px; left: 50%; transform: translateX(-50%);
+      z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      pointer-events: none; width: max-content; max-width: 64vw;
     }
     .badge-brake {
-      padding: 3px 10px; border-radius: 999px;
-      background: rgba(153, 27, 27, 0.88); border: 1px solid #f87171;
+      padding: 2px 10px; border-radius: 999px;
+      background: rgba(153, 27, 27, 0.9); border: 1px solid #f87171;
       color: #fee2e2; font-size: 11px; font-weight: 700;
     }
     .badge-brake.hidden { display: none; }
     .hint-pill {
-      padding: 5px 14px; border-radius: 999px;
-      background: rgba(20, 26, 34, 0.82); border: 1px solid rgba(255,255,255,0.2);
-      color: #f1f5f9; font-size: 12px; font-weight: 600; text-align: center;
+      padding: 4px 12px; border-radius: 999px;
+      background: rgba(18, 24, 32, 0.84); border: 1px solid rgba(255,255,255,0.2);
+      color: #f1f5f9; font-size: 11px; font-weight: 600; text-align: center;
     }
     .hint-pill.warn {
-      background: rgba(180, 35, 35, 0.9); border-color: #fca5a5;
+      background: rgba(180, 35, 35, 0.92); border-color: #fca5a5;
     }
 
-    /* H-образная коробка передач справа */
+    /* H-образная КПП справа */
     .h-shifter {
       position: fixed; right: 14px; top: 56px;
-      width: 146px; height: 148px; z-index: 10;
-      background: rgba(20, 25, 32, 0.55);
+      width: 144px; height: 146px; z-index: 10;
+      background: rgba(20, 25, 32, 0.58);
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 12px; backdrop-filter: blur(4px);
       touch-action: none;
@@ -138,7 +142,7 @@
       border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
       font-size: 13px; font-weight: 800; color: #cbd5e1;
-      background: rgba(30, 38, 48, 0.75);
+      background: rgba(30, 38, 48, 0.78);
       border: 1.5px solid rgba(255, 255, 255, 0.2);
       cursor: pointer;
     }
@@ -147,100 +151,103 @@
       box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
     }
 
-    /* Вертикальные педали со шкалами (Сцепление, Тормоз, Газ) */
+    /* Вертикальные педали с подвижной планкой-педалью внутри трека */
     .pedal-box {
       position: fixed; bottom: 12px; z-index: 10;
-      width: 74px; height: 196px;
-      background: rgba(24, 30, 38, 0.62);
-      border: 1.5px solid rgba(255, 255, 255, 0.26);
+      width: 76px; height: 198px;
+      background: rgba(22, 28, 36, 0.65);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
       border-radius: 10px;
       display: flex; flex-direction: column; align-items: center;
       padding: 6px; touch-action: none;
       backdrop-filter: blur(4px);
     }
     .pedal-clutch { left: 14px; }
-    .pedal-brake { right: 98px; height: 158px; }
-    .pedal-gas { right: 14px; height: 186px; }
+    .pedal-brake { right: 98px; height: 162px; }
+    .pedal-gas { right: 14px; height: 188px; }
 
     .pedal-title {
       font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
-      margin-bottom: 4px; text-shadow: 0 1px 2px #000;
+      margin-bottom: 5px; text-shadow: 0 1px 2px #000;
     }
     .pedal-clutch .pedal-title { color: #facc15; }
     .pedal-brake .pedal-title { color: #f87171; }
     .pedal-gas .pedal-title { color: #4ade80; }
 
     .pedal-track {
-      position: relative; flex: 1; width: 42px;
-      background: rgba(15, 20, 26, 0.75);
+      position: relative; flex: 1; width: 52px;
+      background: rgba(14, 19, 25, 0.78);
       border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 6px; overflow: hidden;
+      border-radius: 7px; overflow: hidden;
     }
     /* Жёлтая зона схватывания на шкале сцепления */
     .bite-zone {
       position: absolute; left: 0; right: 0;
-      bottom: 32%; height: 28%;
-      background: rgba(250, 204, 21, 0.34);
-      border-top: 1.5px dashed rgba(250, 204, 21, 0.85);
-      border-bottom: 1.5px dashed rgba(250, 204, 21, 0.85);
+      bottom: 30%; height: 30%;
+      background: rgba(250, 204, 21, 0.36);
+      border-top: 1.5px dashed rgba(250, 204, 21, 0.9);
+      border-bottom: 1.5px dashed rgba(250, 204, 21, 0.9);
       pointer-events: none;
     }
     .pedal-fill {
       position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
       pointer-events: none;
     }
-    .pedal-clutch .pedal-fill { background: rgba(250, 204, 21, 0.55); }
-    .pedal-brake .pedal-fill { background: rgba(239, 68, 68, 0.55); }
-    .pedal-gas .pedal-fill { background: rgba(34, 197, 94, 0.55); }
+    .pedal-clutch .pedal-fill { background: rgba(250, 204, 21, 0.45); }
+    .pedal-brake .pedal-fill { background: rgba(239, 68, 68, 0.45); }
+    .pedal-gas .pedal-fill { background: rgba(34, 197, 94, 0.45); }
 
-    .pedal-icon {
-      margin-top: 6px; width: 52px; height: 26px;
-      border-radius: 5px; background: rgba(148, 163, 184, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.35);
+    /* Подвижная накладка педали с полосками */
+    .pedal-slider-cap {
+      position: absolute; left: 3px; right: 3px; bottom: 2px;
+      height: 28px; border-radius: 5px;
+      background: rgba(148, 163, 184, 0.62);
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
       display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 8px;
+      pointer-events: none;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
     }
-    .pedal-icon span { display: block; height: 2px; background: rgba(255,255,255,0.7); border-radius: 1px; }
+    .pedal-clutch .pedal-slider-cap { border-color: #fde047; }
+    .pedal-brake .pedal-slider-cap { border-color: #fca5a5; }
+    .pedal-gas .pedal-slider-cap { border-color: #86efac; }
+    .pedal-slider-cap span {
+      display: block; height: 2px; background: rgba(255,255,255,0.88); border-radius: 1px;
+    }
 
-    /* Рулевое управление (кнопки без автовозврата или экранный руль) */
+    /* Рулевое управление (кнопки без автовозврата или круглый руль) */
     .steer-buttons {
       position: fixed; left: 102px; bottom: 14px; z-index: 10;
       display: flex; gap: 10px;
     }
     .steer-btn {
-      width: 68px; height: 68px; border-radius: 14px;
-      background: rgba(24, 30, 38, 0.72);
+      width: 66px; height: 66px; border-radius: 14px;
+      background: rgba(22, 28, 36, 0.76);
       border: 1.5px solid rgba(255, 255, 255, 0.28);
-      color: #f8fafc; font-size: 24px; font-weight: 800;
+      color: #f8fafc; font-size: 22px; font-weight: 800;
       display: flex; align-items: center; justify-content: center;
       touch-action: none;
     }
-    .steer-btn.pressed { background: rgba(2, 132, 199, 0.85); border-color: #7dd3fc; }
+    .steer-btn.pressed { background: rgba(2, 132, 199, 0.88); border-color: #7dd3fc; }
 
     .wheel-overlay {
       position: fixed; left: 104px; bottom: 12px; z-index: 10;
-      width: 148px; height: 148px; border-radius: 50%;
-      border: 10px solid rgba(30, 36, 44, 0.85);
+      width: 144px; height: 144px; border-radius: 50%;
+      border: 9px solid rgba(28, 34, 42, 0.86);
       box-shadow: 0 0 0 2px rgba(255,255,255,0.28), inset 0 0 12px rgba(0,0,0,0.6);
       display: none; align-items: center; justify-content: center;
       touch-action: none;
     }
     .wheel-overlay.visible { display: flex; }
-    .wheel-spoke-h {
-      position: absolute; width: 100%; height: 12px; background: rgba(30, 36, 44, 0.88);
-    }
-    .wheel-spoke-v {
-      position: absolute; bottom: 0; width: 14px; height: 50%; background: rgba(30, 36, 44, 0.88);
-    }
-    .wheel-marker {
-      position: absolute; top: -10px; width: 8px; height: 10px; background: #facc15;
-    }
+    .wheel-spoke-h { position: absolute; width: 100%; height: 11px; background: rgba(28, 34, 42, 0.9); }
+    .wheel-spoke-v { position: absolute; bottom: 0; width: 13px; height: 50%; background: rgba(28, 34, 42, 0.9); }
+    .wheel-marker { position: absolute; top: -9px; width: 8px; height: 9px; background: #facc15; }
 
-    /* Цифровая приборка в салоне по центру */
+    /* Приборка в салоне */
     .in-car-dash {
-      position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
       z-index: 6; pointer-events: none;
-      background: rgba(12, 16, 22, 0.9);
-      border: 1.5px solid rgba(255,255,255,0.22);
+      background: rgba(12, 16, 22, 0.92);
+      border: 1.5px solid rgba(255,255,255,0.24);
       border-radius: 8px; padding: 5px 12px;
       display: flex; align-items: center; gap: 10px;
       font-variant-numeric: tabular-nums;
@@ -248,12 +255,59 @@
     .dash-spd { font-size: 18px; font-weight: 800; color: #fff; }
     .dash-gear {
       padding: 1px 6px; border-radius: 4px;
-      background: #1e293b; color: #38bdf8; font-size: 13px; font-weight: 800;
+      background: #1e293b; color: #facc15; font-size: 13px; font-weight: 800;
     }
     .dash-rpm-wrap { width: 64px; }
     .dash-rpm-bar { height: 5px; background: #1e293b; border-radius: 3px; overflow: hidden; }
     .dash-rpm-fill { height: 100%; width: 15%; background: #22c55e; }
     .dash-rpm-txt { font-size: 9px; color: #94a3b8; margin-top: 2px; text-align: right; }
+
+    /* Модальное меню выбора режима / локации / настроек */
+    .menu-backdrop {
+      position: fixed; inset: 0; z-index: 30;
+      background: rgba(8, 12, 18, 0.78);
+      backdrop-filter: blur(5px);
+      display: none; align-items: center; justify-content: center;
+      padding: 12px;
+    }
+    .menu-backdrop.open { display: flex; }
+    .menu-card {
+      width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto;
+      background: #171d26; border: 1.5px solid rgba(255,255,255,0.16);
+      border-radius: 14px; padding: 14px 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+    }
+    .menu-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .menu-title { font-size: 17px; font-weight: 800; color: #facc15; letter-spacing: 0.03em; }
+    .menu-section-title { font-size: 12px; font-weight: 700; color: #94a3b8; margin: 10px 0 6px; text-transform: uppercase; }
+    .option-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .option-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .opt-btn {
+      padding: 9px 10px; border-radius: 8px;
+      background: #202834; border: 1.5px solid rgba(255,255,255,0.12);
+      color: #e2e8f0; font-size: 12px; font-weight: 700; text-align: center;
+      cursor: pointer;
+    }
+    .opt-btn.selected {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: #f59e0b; color: #fde68a;
+    }
+    .menu-footer {
+      display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;
+    }
+    .btn-go {
+      padding: 10px 22px; border-radius: 9px; border: none;
+      background: #f59e0b; color: #111827; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .btn-close {
+      padding: 10px 16px; border-radius: 9px;
+      background: #27303f; border: 1px solid rgba(255,255,255,0.18);
+      color: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -266,6 +320,8 @@
       <div class="btn-row">
         <button class="hud-btn" id="btn-reset" title="Сбросить машину">↺</button>
         <button class="hud-btn" id="btn-steer-mode">⚙ КНОПКИ</button>
+        <button class="hud-btn" id="btn-auto-drive">🤖 АВТО: ВЫКЛ</button>
+        <button class="hud-btn" id="btn-menu">☰ ВЫБОР</button>
       </div>
       <div class="stats-row">
         <div class="stat-pill" id="stat-dist">0.0 км</div>
@@ -278,10 +334,10 @@
         <div class="top-gear" id="top-gear">N</div>
         <div class="top-speed-wrap">
           <div class="top-speed" id="top-speed">0</div>
-          <div class="top-unit">км/ч</div>
+          <div class="top-unit" id="top-unit">км/ч</div>
         </div>
       </div>
-      <div class="rear-mirror-frame">
+      <div class="rear-mirror-frame" id="rear-mirror-frame">
         <canvas id="rear-mirror"></canvas>
       </div>
     </div>
@@ -297,11 +353,11 @@
   <!-- Подсказки по центру -->
   <div class="hint-stack">
     <div class="badge-brake" id="badge-handbrake">(P) РУЧНИК</div>
-    <div class="hint-pill" id="hint-text">Выжми сцепление, включи 1-ю передачу и сними ручник</div>
+    <div class="hint-pill" id="hint-text">Сними ручник (P), включи передачу и веди сцепление в жёлтой зоне</div>
   </div>
 
   <!-- Левое боковое зеркало -->
-  <div class="left-mirror-wrap">
+  <div class="left-mirror-wrap" id="left-mirror-wrap">
     <canvas id="left-mirror"></canvas>
   </div>
 
@@ -317,20 +373,19 @@
 
   <!-- H-образная КПП справа -->
   <div class="h-shifter" id="h-shifter">
-    <svg class="h-gate-svg" viewBox="0 0 146 148">
-      <!-- Вертикальные пазы 1-2, 3-4, 5-R и горизонтальная нейтраль -->
-      <line x1="30" y1="28" x2="30" y2="120" stroke="rgba(255,255,255,0.22)" stroke-width="8" stroke-linecap="round"/>
-      <line x1="73" y1="28" x2="73" y2="120" stroke="rgba(255,255,255,0.22)" stroke-width="8" stroke-linecap="round"/>
-      <line x1="116" y1="28" x2="116" y2="120" stroke="rgba(255,255,255,0.22)" stroke-width="8" stroke-linecap="round"/>
-      <line x1="30" y1="74" x2="116" y2="74" stroke="rgba(255,255,255,0.22)" stroke-width="8" stroke-linecap="round"/>
+    <svg class="h-gate-svg" viewBox="0 0 144 146">
+      <line x1="29" y1="27" x2="29" y2="119" stroke="rgba(255,255,255,0.22)" stroke-width="8" stroke-linecap="round"/>
+      <line x1="72" y1="27" x2="72" y2="119" stroke="rgba(255,255,255,0.22)" stroke-width="8" stroke-linecap="round"/>
+      <line x1="115" y1="27" x2="115" y2="119" stroke="rgba(255,255,255,0.22)" stroke-width="8" stroke-linecap="round"/>
+      <line x1="29" y1="73" x2="115" y2="73" stroke="rgba(255,255,255,0.22)" stroke-width="8" stroke-linecap="round"/>
     </svg>
-    <div class="gear-node" data-gear="1" style="left: 30px; top: 28px;">1</div>
-    <div class="gear-node" data-gear="2" style="left: 30px; top: 120px;">2</div>
-    <div class="gear-node" data-gear="3" style="left: 73px; top: 28px;">3</div>
-    <div class="gear-node active" data-gear="N" style="left: 73px; top: 74px;">N</div>
-    <div class="gear-node" data-gear="4" style="left: 73px; top: 120px;">4</div>
-    <div class="gear-node" data-gear="5" style="left: 116px; top: 28px;">5</div>
-    <div class="gear-node" data-gear="R" style="left: 116px; top: 120px;">R</div>
+    <div class="gear-node" data-gear="1" style="left: 29px; top: 27px;">1</div>
+    <div class="gear-node" data-gear="2" style="left: 29px; top: 119px;">2</div>
+    <div class="gear-node" data-gear="3" style="left: 72px; top: 27px;">3</div>
+    <div class="gear-node active" data-gear="N" style="left: 72px; top: 73px;">N</div>
+    <div class="gear-node" data-gear="4" style="left: 72px; top: 119px;">4</div>
+    <div class="gear-node" data-gear="5" style="left: 115px; top: 27px;">5</div>
+    <div class="gear-node" data-gear="R" style="left: 115px; top: 119px;">R</div>
   </div>
 
   <!-- Рулевое управление -->
@@ -344,30 +399,77 @@
     <div class="wheel-marker"></div>
   </div>
 
-  <!-- Педали -->
+  <!-- Вертикальные педали с подвижной планкой внутри шкалы -->
   <div class="pedal-box pedal-clutch" id="pedal-clutch">
     <div class="pedal-title">СЦЕПЛ.</div>
     <div class="pedal-track">
       <div class="bite-zone"></div>
       <div class="pedal-fill" id="fill-clutch"></div>
+      <div class="pedal-slider-cap" id="cap-clutch"><span></span><span></span><span></span></div>
     </div>
-    <div class="pedal-icon"><span></span><span></span><span></span></div>
   </div>
 
   <div class="pedal-box pedal-brake" id="pedal-brake">
     <div class="pedal-title">ТОРМОЗ</div>
     <div class="pedal-track">
       <div class="pedal-fill" id="fill-brake"></div>
+      <div class="pedal-slider-cap" id="cap-brake"><span></span><span></span><span></span></div>
     </div>
-    <div class="pedal-icon"><span></span><span></span><span></span></div>
   </div>
 
   <div class="pedal-box pedal-gas" id="pedal-gas">
     <div class="pedal-title">ГАЗ</div>
     <div class="pedal-track">
       <div class="pedal-fill" id="fill-gas"></div>
+      <div class="pedal-slider-cap" id="cap-gas"><span></span><span></span><span></span></div>
     </div>
-    <div class="pedal-icon"><span></span><span></span><span></span></div>
+  </div>
+
+  <!-- Меню выбора режима, трассы, погоды и настроек (без трафика) -->
+  <div class="menu-backdrop" id="menu-backdrop">
+    <div class="menu-card">
+      <div class="menu-header">
+        <div class="menu-title">ВЫБОР РЕЖИМА И НАСТРОЙКИ</div>
+        <button class="btn-close" id="btn-menu-close-top">✕</button>
+      </div>
+
+      <div class="menu-section-title">Локация / Трасса</div>
+      <div class="option-grid" id="opt-track">
+        <button class="opt-btn selected" data-val="range">Автодром</button>
+        <button class="opt-btn" data-val="highway">Трасса</button>
+        <button class="opt-btn" data-val="country">Сельская дорога</button>
+      </div>
+
+      <div class="menu-section-title">Погода и время суток</div>
+      <div class="option-grid" id="opt-weather">
+        <button class="opt-btn selected" data-val="clear-day">Ясно · День</button>
+        <button class="opt-btn" data-val="fog">Туман</button>
+        <button class="opt-btn" data-val="night">Ночь</button>
+      </div>
+
+      <div class="menu-section-title">Управление и параметры</div>
+      <div class="option-grid-2" id="opt-assist">
+        <button class="opt-btn" data-val="auto">Автоуправление: ВКЛ</button>
+        <button class="opt-btn selected" data-val="manual">Автоуправление: ВЫКЛ</button>
+      </div>
+
+      <div class="menu-section-title">Единицы скорости и зеркала</div>
+      <div class="option-grid-2">
+        <div class="option-grid-2" id="opt-unit">
+          <button class="opt-btn selected" data-val="kmh">км/ч</button>
+          <button class="opt-btn" data-val="mph">mph</button>
+        </div>
+        <div class="option-grid-2" id="opt-mirrors">
+          <button class="opt-btn selected" data-val="on">Зеркала: ВКЛ</button>
+          <button class="opt-btn" data-val="off">Зеркала: ВЫКЛ</button>
+        </div>
+      </div>
+
+      <div class="menu-footer">
+        <button class="btn-close" id="btn-menu-close">Закрыть</button>
+        <button class="btn-go" id="btn-menu-apply">Ехать</button>
+      </div>
+    </div>
   </div>
 
   <script type="importmap">

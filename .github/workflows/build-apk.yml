@@ -36,16 +36,26 @@ jobs:
       - name: Restore release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > android/app/durka-release.jks
           else
-            keytool -genkeypair -v -keystore android/app/durka-release.jks -alias durka \
+            keytool -genkeypair -v -keystore android/app/durka-release.jks -alias "$KEY_ALIAS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "${{ secrets.KEYSTORE_PASSWORD }}" -keypass "${{ secrets.KEY_PASSWORD }}" \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
               -dname "CN=Durka Driving Sim, OU=Dev, O=Durka, L=Moscow, ST=Moscow, C=RU"
-            echo "KEYSTORE_NEW_CREATED=1" >> $GITHUB_ENV
           fi
+          base64 -w 0 android/app/durka-release.jks > keystore-base64.txt
+
+      - name: Upload keystore base64 (temporary)
+        uses: actions/upload-artifact@v4
+        with:
+          name: keystore-base64
+          path: keystore-base64.txt
+          retention-days: 1
 
       - name: Configure signing and version
         env:

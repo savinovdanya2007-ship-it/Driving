@@ -186,37 +186,43 @@ const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0
 const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.7 });
 const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.35, roughness: 0.2 });
 
-// Группа морды для ВАЗ-2107 (классический прямой капот, решётка, круглые/прямоугольные фары, бампер)
+// Группа морды для ВАЗ-2107: прямой капот, вертикальная хромированная решётка, квадратные фары
 const front2107Group = new THREE.Group();
 const hood2107 = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.12, 1.38), bodyPaintMat);
 hood2107.position.set(0, 0.86, -1.36);
-const grille2107 = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.22, 0.12), chromeMat);
-grille2107.position.set(0, 0.72, -2.02);
-const bumper2107 = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.14, 0.22), darkTrimMat);
-bumper2107.position.set(0, 0.50, -2.06);
-const headL2107 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), lampMat);
-headL2107.position.set(-0.62, 0.72, -2.01);
-const headR2107 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), lampMat);
-headR2107.position.set(0.62, 0.72, -2.01);
-front2107Group.add(hood2107, grille2107, bumper2107, headL2107, headR2107);
+const grilleFrame2107 = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.30, 0.10), chromeMat);
+grilleFrame2107.position.set(0, 0.74, -2.02);
+front2107Group.add(hood2107, grilleFrame2107);
+for (const x of [-0.45, -0.15, 0.15, 0.45]) {
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.12), darkTrimMat);
+  bar.position.set(x, 0.74, -2.03);
+  front2107Group.add(bar);
+}
+const bumper2107 = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.16, 0.24), darkTrimMat);
+bumper2107.position.set(0, 0.48, -2.06);
+const headL2107 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.08), lampMat);
+headL2107.position.set(-0.58, 0.78, -2.01);
+const headR2107 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.08), lampMat);
+headR2107.position.set(0.58, 0.78, -2.01);
+front2107Group.add(bumper2107, headL2107, headR2107);
 car.add(front2107Group);
 
-// Группа морды для ВАЗ-2114 (скошенный капот и узкая оптика «клюв»)
+// Группа морды для ВАЗ-2114: скошенный капот, «клюв», узкая наклонная оптика, цельный бампер
 const front2114Group = new THREE.Group();
-const hood2114 = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.11, 1.36), bodyPaintMat);
-hood2114.position.set(0, 0.82, -1.35);
-hood2114.rotation.x = 0.06;
-const nose2114 = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.18, 0.24), bodyPaintMat);
-nose2114.position.set(0, 0.70, -1.98);
-nose2114.rotation.x = 0.18;
-const bumper2114 = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.16, 0.24), bodyPaintMat);
-bumper2114.position.set(0, 0.48, -2.04);
-const headL2114 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.09), lampMat);
-headL2114.position.set(-0.56, 0.75, -1.96);
-headL2114.rotation.y = 0.12;
-const headR2114 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.09), lampMat);
-headR2114.position.set(0.56, 0.75, -1.96);
-headR2114.rotation.y = -0.12;
+const hood2114 = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.10, 1.36), bodyPaintMat);
+hood2114.position.set(0, 0.80, -1.35);
+hood2114.rotation.x = 0.10;
+const nose2114 = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.14, 0.36), bodyPaintMat);
+nose2114.position.set(0, 0.66, -1.98);
+nose2114.rotation.x = 0.28;
+const bumper2114 = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.12, 0.30), bodyPaintMat);
+bumper2114.position.set(0, 0.46, -2.04);
+const headL2114 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.08), lampMat);
+headL2114.position.set(-0.58, 0.74, -1.94);
+headL2114.rotation.y = 0.25;
+const headR2114 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.08), lampMat);
+headR2114.position.set(0.58, 0.74, -1.94);
+headR2114.rotation.y = -0.25;
 front2114Group.add(hood2114, nose2114, bumper2114, headL2114, headR2114);
 car.add(front2114Group);
 

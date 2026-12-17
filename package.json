@@ -1,0 +1,11 @@
+{
+  "name": "driving-sim-3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "3D First-Person Manual Transmission Driving Simulator",
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
+}

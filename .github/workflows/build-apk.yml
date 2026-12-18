@@ -40,7 +40,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Patch Android fullscreen & cutout (safe)
+      - name: Patch Android fullscreen & cutout
         run: |
           set -euo pipefail
           MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
@@ -50,11 +50,11 @@ jobs:
           python3 - "$MAIN_ACTIVITY" <<'EOF'
           from pathlib import Path
           import sys
+          import re
 
           path = Path(sys.argv[1])
           src = path.read_text(encoding="utf-8")
 
-          # Аккуратно добавляем импорты только если их ещё нет
           needed_imports = [
               "import android.os.Build;",
               "import android.view.WindowManager;",
@@ -62,49 +62,63 @@ jobs:
               "import androidx.core.view.WindowInsetsCompat;",
               "import androidx.core.view.WindowInsetsControllerCompat;",
           ]
-          missing = [imp for imp in needed_imports if imp not in src]
-          if missing:
-              anchor = "import android.os.Bundle;"
-              if anchor in src:
-                  src = src.replace(anchor, anchor + "\n" + "\n".join(missing), 1)
-              else:
-                  src = "\n".join(missing) + "\n" + src
+          for imp in needed_imports:
+              if imp not in src:
+                  anchor = "import android.os.Bundle;"
+                  if anchor in src:
+                      src = src.replace(anchor, anchor + "\n" + imp, 1)
+                  else:
+                      src = imp + "\n" + src
 
-          # Вставляем настройки фуллскрина только в onCreate и только если ещё не вставлено
-          if "WindowInsetsControllerCompat" not in src:
-              target = "super.onCreate(savedInstanceState);"
-              if target in src:
-                  block = (
-                      target
-                      + "\n        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);"
-                      + "\n        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {"
-                      + "\n            getWindow().getAttributes().layoutInDisplayCutoutMode ="
-                      + "\n                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;"
-                      + "\n        }"
-                      + "\n        WindowInsetsControllerCompat ctrl ="
-                      + "\n            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());"
-                      + "\n        ctrl.hide(WindowInsetsCompat.Type.systemBars());"
-                      + "\n        ctrl.setSystemBarsBehavior("
-                      + "\n            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);"
-                  )
-                  src = src.replace(target, block, 1)
+          if "WindowInsetsControllerCompat ctrl" not in src:
+              pattern = re.compile(r"(super\.onCreate\(savedInstanceState\);)")
+              if not pattern.search(src):
+                  raise SystemExit("ОШИБКА: в MainActivity.java не найдено 'super.onCreate(savedInstanceState);'")
+              block = (
+                  r"\1"
+                  + "\n        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);"
+                  + "\n        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {"
+                  + "\n            getWindow().getAttributes().layoutInDisplayCutoutMode ="
+                  + "\n                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;"
+                  + "\n        }"
+                  + "\n        WindowInsetsControllerCompat ctrl ="
+                  + "\n            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());"
+                  + "\n        ctrl.hide(WindowInsetsCompat.Type.systemBars());"
+                  + "\n        ctrl.setSystemBarsBehavior("
+                  + "\n            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);"
+              )
+              src = pattern.sub(block, src, count=1)
 
           path.write_text(src, encoding="utf-8")
+          print("=== MainActivity.java после патча ===")
+          print(src)
 
-          # Без создания отдельного стиля — только прозрачные бары/вырез, если есть <resources>
           styles_path = Path("android/app/src/main/res/values/styles.xml")
-          if styles_path.exists():
-              st = styles_path.read_text(encoding="utf-8")
-              if "windowLayoutInDisplayCutoutMode" not in st and "</resources>" in st:
-                  snippet = (
-                      '    <style name="AppTheme.NoActionBar.Fullscreen" parent="Theme.AppCompat.NoActionBar">\n'
-                      '        <item name="android:windowFullscreen">true</item>\n'
-                      '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
-                      '    </style>\n'
-                      '</resources>'
-                  )
-                  st = st.replace("</resources>", snippet, 1)
-                  styles_path.write_text(st, encoding="utf-8")
+          if not styles_path.exists():
+              raise SystemExit("ОШИБКА: нет styles.xml")
+          st = styles_path.read_text(encoding="utf-8")
+          if 'name="AppTheme.NoActionBar.Fullscreen"' not in st:
+              snippet = (
+                  '    <style name="AppTheme.NoActionBar.Fullscreen" parent="Theme.AppCompat.NoActionBar">\n'
+                  '        <item name="android:windowFullscreen">true</item>\n'
+                  '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
+                  '    </style>\n'
+                  '</resources>'
+              )
+              st = st.replace("</resources>", snippet, 1)
+              styles_path.write_text(st, encoding="utf-8")
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          mf = manifest_path.read_text(encoding="utf-8")
+          mf = re.sub(
+              r'(<activity[^>]*android:name="\.MainActivity"[^>]*?)android:theme="[^"]*"',
+              r'\1android:theme="@style/AppTheme.NoActionBar.Fullscreen"',
+              mf,
+              count=1,
+          )
+          manifest_path.write_text(mf, encoding="utf-8")
+          print("=== AndroidManifest MainActivity ===")
+          print(re.search(r'<activity[^>]*android:name="\.MainActivity"[^>]*>', mf).group(0))
           EOF
 
       - name: Build Debug APK

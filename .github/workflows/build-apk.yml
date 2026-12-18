@@ -40,6 +40,13 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Print MainActivity.java (debug)
+        run: |
+          set -euo pipefail
+          MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          echo "=== $MAIN_ACTIVITY ==="
+          cat -A "$MAIN_ACTIVITY"
+
       - name: Patch Android fullscreen & cutout
         run: |
           set -euo pipefail
@@ -73,7 +80,7 @@ jobs:
           if "WindowInsetsControllerCompat ctrl" not in src:
               pattern = re.compile(r"(super\.onCreate\(savedInstanceState\);)")
               if not pattern.search(src):
-                  raise SystemExit("ОШИБКА: в MainActivity.java не найдено 'super.onCreate(savedInstanceState);'")
+                  raise SystemExit("ОШИБКА: в MainActivity.java не найдено 'super.onCreate(savedInstanceState);'. Смотри вывод шага Print MainActivity.java")
               block = (
                   r"\1"
                   + "\n        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);"

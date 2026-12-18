@@ -25,13 +25,15 @@ const CAR_SPECS = {
     name: 'ВАЗ-2107', mass: 1135, wheelbase: 2.424, width: 1.62, wheelRadius: 0.281, finalDrive: 3.9,
     gears: { 'R': -3.53, 'N': 0, '1': 3.67, '2': 2.10, '3': 1.36, '4': 1.00, '5': 0.82 },
     idleRpm: 900, stallRpm: 380, redlineRpm: 6000, flywheelInertia: 0.26, maxClutchTorque: 215, dragArea: 0.72,
-    torqueCurve: [[400, 48], [900, 74], [1500, 88], [2500, 104], [3750, 116], [4800, 106], [5300, 96], [6000, 72]]
+    torqueCurve: [[400, 48], [900, 74], [1500, 88], [2500, 104], [3750, 116], [4800, 106], [5300, 96], [6000, 72]],
+    sounds: { idle: './assets/2107_idle.ogg', mid: './assets/2107_mid.ogg', high: './assets/2107_high.ogg' }
   },
   vaz2114: {
     name: 'ВАЗ-2114', mass: 1060, wheelbase: 2.46, width: 1.65, wheelRadius: 0.281, finalDrive: 3.7,
     gears: { 'R': -3.53, 'N': 0, '1': 3.636, '2': 1.95, '3': 1.357, '4': 0.941, '5': 0.784 },
     idleRpm: 850, stallRpm: 360, redlineRpm: 6200, flywheelInertia: 0.23, maxClutchTorque: 230, dragArea: 0.62,
-    torqueCurve: [[400, 54], [850, 82], [1500, 102], [2700, 120], [4000, 115], [5200, 109], [6200, 82]]
+    torqueCurve: [[400, 54], [850, 82], [1500, 102], [2700, 120], [4000, 115], [5200, 109], [6200, 82]],
+    sounds: { idle: './assets/2114_idle.ogg', mid: './assets/2114_mid.ogg', high: './assets/2114_high.ogg' }
   }
 };
 
@@ -46,11 +48,11 @@ function sampleTorqueCurve(curve, rpm) {
   return last[1];
 }
 
-// --- Многослойный звук: сэмплы (если положишь в www/assets/*.wav|ogg) + фолбэк пульса выхлопа ---
+// --- Звук: три слоя на машину (idle / mid / high) + запасной синтез пульса выхлопа ---
 const engineAudio = {
   ctx: null, enabled: true,
   pulseOsc: null, pulseGain: null, noiseFilter: null, lowFilter: null, masterGain: null,
-  buffers: { idle: null, rev: null }, srcIdle: null, srcRev: null, gainIdle: null, gainRev: null
+  layers: {}, layerGains: {}, layerCarId: null
 };
 
 async function loadOptionalSample(ctx, url) {
@@ -96,21 +98,29 @@ async function initEngineAudio() {
   pulseOsc.start(); noise.start();
 
   Object.assign(engineAudio, { ctx, pulseOsc, pulseGain, noiseFilter, lowFilter, masterGain });
+}
 
-  // Опциональные реальные лупы (если добавишь в репозиторий)
-  const [idleBuf, revBuf] = await Promise.all([
-    loadOptionalSample(ctx, './assets/engine_idle.ogg'),
-    loadOptionalSample(ctx, './assets/engine_rev.ogg')
+// Подгружаем три слоя для выбранной машины; если файлов нет, остаётся синтез
+async function loadCarSounds(carId) {
+  const a = engineAudio;
+  if (!a.ctx || a.layerCarId === carId) return;
+  for (const k of Object.keys(a.layers)) { try { a.layers[k].stop(); } catch {} }
+  a.layers = {}; a.layerGains = {}; a.layerCarId = carId;
+  const spec = CAR_SPECS[carId];
+  const [idleBuf, midBuf, highBuf] = await Promise.all([
+    loadOptionalSample(a.ctx, spec.sounds.idle),
+    loadOptionalSample(a.ctx, spec.sounds.mid),
+    loadOptionalSample(a.ctx, spec.sounds.high)
   ]);
-  if (idleBuf && revBuf) {
-    const srcIdle = ctx.createBufferSource(); srcIdle.buffer = idleBuf; srcIdle.loop = true;
-    const gainIdle = ctx.createGain(); gainIdle.gain.value = 0.0001;
-    srcIdle.connect(gainIdle); gainIdle.connect(masterGain); srcIdle.start();
-
-    const srcRev = ctx.createBufferSource(); srcRev.buffer = revBuf; srcRev.loop = true;
-    const gainRev = ctx.createGain(); gainRev.gain.value = 0.0001;
-    srcRev.connect(gainRev); gainRev.connect(masterGain); srcRev.start();
-    Object.assign(engineAudio, { srcIdle, srcRev, gainIdle, gainRev });
+  if (a.layerCarId !== carId) return;
+  if (!(idleBuf && midBuf && highBuf)) return;
+  const bufs = { idle: idleBuf, mid: midBuf, high: highBuf };
+  for (const k of ['idle', 'mid', 'high']) {
+    const src = a.ctx.createBufferSource();
+    src.buffer = bufs[k]; src.loop = true;
+    const g = a.ctx.createGain(); g.gain.value = 0.0001;
+    src.connect(g); g.connect(a.masterGain); src.start();
+    a.layers[k] = src; a.layerGains[k] = g;
   }
 }
 
@@ -120,20 +130,30 @@ function updateEngineAudio(rpm, gas, engagement, running, carId) {
   const now = a.ctx.currentTime;
   if (!a.enabled || !running || rpm <= 60) {
     a.masterGain.gain.setTargetAtTime(0.0001, now, 0.06);
+    if (a.layerGains.idle) for (const k of ['idle', 'mid', 'high']) a.layerGains[k].gain.setTargetAtTime(0.0001, now, 0.06);
     return;
   }
   const is2107 = carId === 'vaz2107';
-  const ratio = THREE.MathUtils.clamp(rpm / (is2107 ? 6000 : 6200), 0, 1.15);
+  const redline = is2107 ? 6000 : 6200;
+  const ratio = THREE.MathUtils.clamp(rpm / redline, 0, 1.15);
   a.pulseOsc.frequency.setTargetAtTime(THREE.MathUtils.clamp((rpm / 60) * (is2107 ? 1.0 : 1.3), 12, 140), now, 0.04);
   a.noiseFilter.frequency.setTargetAtTime((is2107 ? 85 : 115) + ratio * 220 + gas * 110, now, 0.05);
   a.lowFilter.frequency.setTargetAtTime(Math.max(115, (is2107 ? 140 : 180) + ratio * 240 + gas * 240 - engagement * 35), now, 0.06);
-  a.masterGain.gain.setTargetAtTime((is2107 ? 0.16 : 0.13) + ratio * 0.08 + gas * 0.12, now, 0.05);
 
-  if (a.srcIdle && a.srcRev) {
-    a.srcIdle.playbackRate.setTargetAtTime(0.75 + ratio * 1.1, now, 0.05);
-    a.srcRev.playbackRate.setTargetAtTime(0.65 + ratio * 1.9, now, 0.05);
-    a.gainIdle.gain.setTargetAtTime(Math.max(0.05, 1 - gas * 0.7), now, 0.06);
-    a.gainRev.gain.setTargetAtTime(0.15 + gas * 0.85 + ratio * 0.35, now, 0.06);
+  if (a.layerGains.idle) {
+    // Слои: idle у холостых, mid в середине диапазона, high у красной зоны и при полном газе
+    const wIdle = THREE.MathUtils.clamp(1 - ratio * 2.2, 0, 1);
+    const wHigh = THREE.MathUtils.clamp((ratio - 0.6) / 0.4, 0, 1) * (0.4 + gas * 0.6);
+    const wMid = THREE.MathUtils.clamp(1 - wIdle - wHigh + 0.25, 0, 1);
+    a.layerGains.idle.gain.setTargetAtTime(0.9 * wIdle * (1 - gas * 0.5), now, 0.05);
+    a.layerGains.mid.gain.setTargetAtTime(0.9 * wMid * (0.5 + gas * 0.5), now, 0.05);
+    a.layerGains.high.gain.setTargetAtTime(0.9 * wHigh, now, 0.05);
+    a.masterGain.gain.setTargetAtTime(0.5 + gas * 0.2, now, 0.05);
+    // Синтез пульса почти выключен, когда есть записи
+    a.pulseGain.gain.setTargetAtTime(0.02, now, 0.05);
+  } else {
+    a.masterGain.gain.setTargetAtTime((is2107 ? 0.16 : 0.13) + ratio * 0.08 + gas * 0.12, now, 0.05);
+    a.pulseGain.gain.setTargetAtTime(0.42, now, 0.05);
   }
 }
 const scene = new THREE.Scene();
@@ -187,13 +207,16 @@ for (let z = -200; z <= 200; z += 24) {
   }
 }
 
-// --- Автомобили: тонкая стойка, проработанная геометрия + хук под .glb ---
+// --- Автомобили: проработанная геометрия + хук под .glb ---
 const car = new THREE.Group();
 scene.add(car);
 const bodyPaintMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.35, roughness: 0.3 });
 const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.9, roughness: 0.18 });
 const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.75 });
 const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.45 });
+const dashMat = new THREE.MeshStandardMaterial({ color: 0x1f2328, roughness: 0.85 });
+const gaugeMat = new THREE.MeshBasicMaterial({ color: 0x0b0f14 });
+const digitMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
 
 const front2107Group = new THREE.Group();
 const hood2107 = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.32), bodyPaintMat); hood2107.position.set(0, 0.85, -1.36);
@@ -217,7 +240,24 @@ const hl2114R = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.09), lampMat)
 front2114Group.add(hood2114, beak2114, intake2114, bumper2114, hl2114L, hl2114R);
 car.add(front2114Group);
 
-// [правка салона] одна тонкая стойка у левого края стекла
+// --- Салон: 3D-приборка с низким бортом, колодец со шкалами, центральный блок ---
+const cabinGroup = new THREE.Group();
+car.add(cabinGroup);
+const dashPanel = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.42), dashMat);
+dashPanel.position.set(0, 0.92, -0.72);
+const dashWell = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.2), darkMat);
+dashWell.position.set(-0.34, 1.02, -0.66);
+const gaugeSpeed = new THREE.Mesh(new THREE.CircleGeometry(0.08, 24), gaugeMat);
+gaugeSpeed.position.set(-0.44, 1.07, -0.555);
+const gaugeRpm = new THREE.Mesh(new THREE.CircleGeometry(0.08, 24), gaugeMat);
+gaugeRpm.position.set(-0.24, 1.07, -0.555);
+const centerBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.06), gaugeMat);
+centerBlock.position.set(0.1, 1.0, -0.56);
+const centerDigit = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.06), digitMat);
+centerDigit.position.set(0.1, 1.0, -0.527);
+cabinGroup.add(dashPanel, dashWell, gaugeSpeed, gaugeRpm, centerBlock, centerDigit);
+
+// Тонкая левая стойка у края стекла
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
 const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.58, 0.024), pillarMat);
 leftPillar.position.set(-0.74, 1.22, -0.92);
@@ -225,12 +265,18 @@ leftPillar.rotation.x = -0.42;
 leftPillar.rotation.z = -0.04;
 car.add(leftPillar);
 
+// Заднее зеркало подвешено к стойке (центр стекла, у верхней кромки)
+const rearMirrorMount = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.08, 0.02), pillarMat);
+rearMirrorMount.position.set(0.0, 1.46, -0.96);
+car.add(rearMirrorMount);
+
+// Руль: крупнее и ближе к камере
 const cabinWheelPivot = new THREE.Group();
-cabinWheelPivot.position.set(-0.38, 0.94, -0.40); cabinWheelPivot.rotation.x = -0.32;
-const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.016, 10, 28), darkMat);
-const spokeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.018), darkMat);
-const markMesh = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.036, 0.036), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-markMesh.position.set(0, 0.15, 0);
+cabinWheelPivot.position.set(-0.36, 1.0, -0.52); cabinWheelPivot.rotation.x = -0.42;
+const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 10, 32), darkMat);
+const spokeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.03, 0.022), darkMat);
+const markMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.04), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+markMesh.position.set(0, 0.2, 0);
 cabinWheelPivot.add(rimMesh, spokeMesh, markMesh);
 car.add(cabinWheelPivot);
 
@@ -310,7 +356,7 @@ function applyEnvironmentSettings() {
 document.getElementById('btn-launch-game').addEventListener('click', async () => {
   await initEngineAudio();
   Object.assign(state, { carId: homeDraft.carId, track: homeDraft.track, weather: homeDraft.weather, autoDrive: homeDraft.auto === 'auto', unit: homeDraft.unit });
-  applyEnvironmentSettings(); syncEngineAndBrakeButtons(); homeScreenEl.classList.add('hidden');
+  applyEnvironmentSettings(); loadCarSounds(state.carId); syncEngineAndBrakeButtons(); homeScreenEl.classList.add('hidden');
 });
 document.getElementById('btn-home').addEventListener('pointerdown', (e) => { e.preventDefault(); homeScreenEl.classList.remove('hidden'); });
 
@@ -510,7 +556,7 @@ function stepPhysics(dt) {
 
   car.position.set(state.x, 0, state.z); car.rotation.y = state.yaw;
 
-  // [правка салона] посадка водителя: чуть назад, выше, взгляд ниже
+  // Посадка водителя: чуть назад, выше, взгляд ниже
   const seatLat = 0.36, seatFwd = -0.10, seatH = 1.13;
   cabinCam.position.set(
     state.x - seatLat * nRightX + seatFwd * nFwdX,

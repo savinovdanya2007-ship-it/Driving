@@ -1,9 +1,14 @@
 name: Build Android APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
-  workflow_dispatch:
+    paths:
+      - 'www/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
@@ -13,86 +18,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Set up Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor dependencies
+      - name: Install dependencies
         run: npm install
 
-      - name: Add Android platform and sync web files
+      - name: Add and sync Capacitor Android
         run: |
-          npx cap add android
-          npx cap sync android
-          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
-
-      - name: Restore release keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > android/app/durka-release.jks
-          else
-            keytool -genkeypair -v -keystore android/app/durka-release.jks -alias "$KEY_ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
-              -dname "CN=Durka Driving Sim, OU=Dev, O=Durka, L=Moscow, ST=Moscow, C=RU"
+          if [ ! -d "android" ]; then
+            npx cap add android
           fi
-          base64 -w 0 android/app/durka-release.jks > keystore-base64.txt
+          npx cap sync android
 
-      - name: Upload keystore base64 (temporary)
-        uses: actions/upload-artifact@v4
-        with:
-          name: keystore-base64
-          path: keystore-base64.txt
-          retention-days: 1
-
-      - name: Configure signing and version
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          python3 - <<'EOF'
-          import os, re
-          p = 'android/app/build.gradle'
-          s = open(p).read()
-          signing = f"""
-              signingConfigs {{
-                  release {{
-                      storeFile file("durka-release.jks")
-                      storePassword "{os.environ['KEYSTORE_PASSWORD']}"
-                      keyAlias "{os.environ['KEY_ALIAS']}"
-                      keyPassword "{os.environ['KEY_PASSWORD']}"
-                  }}
-              }}
-          """
-          s = re.sub(r'(android\s*\{)', lambda m: m.group(1) + signing, s, count=1)
-          s = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
-          s = re.sub(r'versionCode\s+\d+', f"versionCode {os.environ.get('GITHUB_RUN_NUMBER', '1')}", s)
-          s = re.sub(r'versionName\s+"[^"]*"', 'versionName "1.0"', s)
-          open(p, 'w').write(s)
-          EOF
-
-      - name: Build Release APK
+      - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: driving-sim-3d-release
-          path: android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
+          name: driving-sim-3d-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk

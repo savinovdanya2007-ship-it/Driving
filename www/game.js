@@ -48,7 +48,6 @@ function sampleTorqueCurve(curve, rpm) {
   return last[1];
 }
 
-// --- Звук: три слоя на машину (idle / mid / high) + запасной синтез пульса выхлопа ---
 const engineAudio = {
   ctx: null, enabled: true,
   pulseOsc: null, pulseGain: null, noiseFilter: null, lowFilter: null, masterGain: null,
@@ -100,7 +99,6 @@ async function initEngineAudio() {
   Object.assign(engineAudio, { ctx, pulseOsc, pulseGain, noiseFilter, lowFilter, masterGain });
 }
 
-// Подгружаем три слоя для выбранной машины; если файлов нет, остаётся синтез
 async function loadCarSounds(carId) {
   const a = engineAudio;
   if (!a.ctx || a.layerCarId === carId) return;
@@ -154,6 +152,7 @@ function updateEngineAudio(rpm, gas, engagement, running, carId) {
     a.pulseGain.gain.setTargetAtTime(0.42, now, 0.05);
   }
 }
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7dd3fc);
 scene.fog = new THREE.Fog(0xbae6fd, 85, 290);
@@ -205,15 +204,77 @@ for (let z = -200; z <= 200; z += 24) {
   }
 }
 
+function createClusterTexture(carId) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 320;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#14171c';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#3a414d';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+  const drawDial = (cx, cy, r, maxLabel, title) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b0d10';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#7c8594';
+    ctx.stroke();
+
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI * 0.75 + (i / 10) * Math.PI * 1.5;
+      const x1 = cx + Math.cos(a) * (r - 22);
+      const y1 = cy + Math.sin(a) * (r - 22);
+      const x2 = cx + Math.cos(a) * (r - 6);
+      const y2 = cy + Math.sin(a) * (r - 6);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = i >= 8 ? '#e05252' : '#d8dee9';
+      ctx.lineWidth = i % 2 === 0 ? 4 : 2;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#cfd6e0';
+    ctx.font = '600 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(title, cx, cy + r * 0.55);
+    ctx.fillText(maxLabel, cx, cy - 12);
+  };
+
+  if (carId === 'vaz2114') {
+    drawDial(270, 165, 112, 'x1000', 'RPM');
+    drawDial(560, 165, 118, 'km/h', 'ВАЗ-2114');
+    ctx.fillStyle = '#1f2933';
+    ctx.fillRect(735, 115, 120, 44);
+    ctx.fillRect(735, 175, 120, 44);
+  } else {
+    drawDial(320, 165, 116, 'x100', 'ОБ/МИН');
+    drawDial(640, 165, 116, 'КМ/Ч', '2107');
+    ctx.fillStyle = '#2b303a';
+    ctx.fillRect(90, 80, 90, 160);
+    ctx.fillRect(820, 80, 110, 160);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 const car = new THREE.Group();
 scene.add(car);
 const bodyPaintMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.35, roughness: 0.3 });
 const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.9, roughness: 0.18 });
 const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.75 });
 const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.45 });
-const dashMat = new THREE.MeshStandardMaterial({ color: 0x1f2328, roughness: 0.85 });
-const gaugeMat = new THREE.MeshBasicMaterial({ color: 0x0b0f14 });
-const digitMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+const dashMat = new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.82, metalness: 0.08 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.75, metalness: 0.12 });
+const hoodMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.45 });
 
 const front2107Group = new THREE.Group();
 const hood2107 = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.32), bodyPaintMat); hood2107.position.set(0, 0.85, -1.36);
@@ -239,19 +300,18 @@ car.add(front2114Group);
 
 const cabinGroup = new THREE.Group();
 car.add(cabinGroup);
-const dashPanel = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.42), dashMat);
+const dashPanel = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 0.44), dashMat);
 dashPanel.position.set(0, 0.92, -0.72);
-const dashWell = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.2), darkMat);
-dashWell.position.set(-0.34, 1.02, -0.66);
-const gaugeSpeed = new THREE.Mesh(new THREE.CircleGeometry(0.08, 24), gaugeMat);
-gaugeSpeed.position.set(-0.44, 1.07, -0.555);
-const gaugeRpm = new THREE.Mesh(new THREE.CircleGeometry(0.08, 24), gaugeMat);
-gaugeRpm.position.set(-0.24, 1.07, -0.555);
-const centerBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.06), gaugeMat);
-centerBlock.position.set(0.1, 1.0, -0.56);
-const centerDigit = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.06), digitMat);
-centerDigit.position.set(0.1, 1.0, -0.527);
-cabinGroup.add(dashPanel, dashWell, gaugeSpeed, gaugeRpm, centerBlock, centerDigit);
+const clusterTex = createClusterTexture('vaz2107');
+const clusterPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.18), new THREE.MeshBasicMaterial({ map: clusterTex }));
+clusterPlane.position.set(-0.34, 1.02, -0.5);
+const centerConsole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.42), trimMat);
+centerConsole.position.set(0.1, 0.72, -0.62);
+cabinGroup.add(dashPanel, clusterPlane, centerConsole);
+
+const hoodCabin = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 0.9), hoodMat);
+hoodCabin.position.set(0, 0.86, -1.22);
+car.add(hoodCabin);
 
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
 const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.58, 0.024), pillarMat);
@@ -295,7 +355,6 @@ function applyCarModel(carId) {
   bodyPaintMat.color.setHex(is2107 ? 0xe2e8f0 : 0x60a5fa);
 }
 
-// Безопасные хелперы: если элемента нет в HTML, скрипт не падает
 const $ = (id) => document.getElementById(id);
 const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
 const setText = (el, t) => { if (el) el.textContent = t; };
@@ -323,7 +382,6 @@ const btnStartEl = $('btn-start'), btnHandbrakeEl = $('btn-handbrake');
 const btnAutoDriveEl = $('menu-auto'), btnSoundEl = $('menu-sound');
 const btnResetEl = $('menu-reset'), btnSteerModeEl = $('btn-steer-mode');
 const hitBorderEl = $('hit-border');
-const menuExtraEl = $('menu-extra');
 
 const homeDraft = { carId: 'vaz2107', track: 'range', weather: 'clear-day', auto: 'manual', unit: 'kmh' };
 const trackNames = { range: 'Автодром', highway: 'Трасса', country: 'Сельская дорога' };
@@ -578,7 +636,6 @@ function stepPhysics(dt) {
   const speedMs = Math.hypot(state.vx, state.vz);
   const speedDisp = Math.round(state.unit === 'mph' ? speedMs * 2.23694 : speedMs * 3.6);
   setText(topSpeedEl, speedDisp); setText(dashSpeedEl, speedDisp);
-  const rpmInt = Math.round(state.rpm);
   setText(statDistEl, `${(state.totalMeters / 1000).toFixed(1)} км`);
   setText(statNoStallEl, `Без заглохания ${(state.noStallMeters / 1000).toFixed(1)} / 10.0 км`);
 

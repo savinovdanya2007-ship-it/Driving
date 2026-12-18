@@ -46,18 +46,6 @@
     #rear-mirror { width: 152px; height: 44px; display: block; }
     #left-mirror { width: 108px; height: 56px; display: block; }
 
-    #dash-cluster {
-      position: fixed; left: 10px; bottom: 154px;
-      background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 11px; padding: 7px 11px; min-width: 162px; z-index: 20; pointer-events: none;
-    }
-    .dash-top { display: flex; justify-content: space-between; align-items: baseline; }
-    #dash-speed { font-size: 22px; font-weight: 800; }
-    #dash-gear { font-size: 17px; font-weight: 800; color: #facc15; }
-    .rpm-bar { margin-top: 5px; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; }
-    #dash-rpm-fill { height: 100%; width: 15%; background: #22c55e; }
-    #dash-rpm-txt { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
-
     #hint-banner {
       position: fixed; left: 50%; bottom: 186px; transform: translateX(-50%);
       background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148, 163, 184, 0.35);
@@ -172,12 +160,6 @@
   <div id="mirrors-row">
     <div class="mirror-box"><canvas id="rear-mirror" width="152" height="44"></canvas></div>
     <div class="mirror-box"><canvas id="left-mirror" width="108" height="56"></canvas></div>
-  </div>
-
-  <div id="dash-cluster">
-    <div class="dash-top"><span id="dash-speed">0</span><span id="dash-gear">N</span></div>
-    <div class="rpm-bar"><div id="dash-rpm-fill"></div></div>
-    <div id="dash-rpm-txt">900 об/м</div>
   </div>
 
   <div id="hint-banner"><span id="hint-text">Готово к запуску</span></div>

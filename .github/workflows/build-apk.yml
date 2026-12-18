@@ -40,7 +40,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Patch Android fullscreen & cutout
+      - name: Patch Android fullscreen & cutout (safe)
         run: |
           set -euo pipefail
           MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
@@ -54,49 +54,56 @@ jobs:
           path = Path(sys.argv[1])
           src = path.read_text(encoding="utf-8")
 
-          imports = [
+          # Аккуратно добавляем импорты только если их ещё нет
+          needed_imports = [
               "import android.os.Build;",
               "import android.view.WindowManager;",
               "import androidx.core.view.WindowCompat;",
               "import androidx.core.view.WindowInsetsCompat;",
               "import androidx.core.view.WindowInsetsControllerCompat;",
           ]
-          for imp in imports:
-              if imp not in src:
-                  if "import android.os.Bundle;" in src:
-                      src = src.replace("import android.os.Bundle;", "import android.os.Bundle;\n" + imp, 1)
-                  else:
-                      src = imp + "\n" + src
+          missing = [imp for imp in needed_imports if imp not in src]
+          if missing:
+              anchor = "import android.os.Bundle;"
+              if anchor in src:
+                  src = src.replace(anchor, anchor + "\n" + "\n".join(missing), 1)
+              else:
+                  src = "\n".join(missing) + "\n" + src
 
-          hook = """super.onCreate(savedInstanceState);
-                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                      getWindow().getAttributes().layoutInDisplayCutoutMode =
-                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-                  }
-                  WindowInsetsControllerCompat ctrl =
-                      new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
-                  ctrl.hide(WindowInsetsCompat.Type.systemBars());
-                  ctrl.setSystemBarsBehavior(
-                      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);"""
-
-          marker = "super.onCreate(savedInstanceState);"
-          if "WindowInsetsControllerCompat" not in src and marker in src:
-              src = src.replace(marker, hook, 1)
+          # Вставляем настройки фуллскрина только в onCreate и только если ещё не вставлено
+          if "WindowInsetsControllerCompat" not in src:
+              target = "super.onCreate(savedInstanceState);"
+              if target in src:
+                  block = (
+                      target
+                      + "\n        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);"
+                      + "\n        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {"
+                      + "\n            getWindow().getAttributes().layoutInDisplayCutoutMode ="
+                      + "\n                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;"
+                      + "\n        }"
+                      + "\n        WindowInsetsControllerCompat ctrl ="
+                      + "\n            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());"
+                      + "\n        ctrl.hide(WindowInsetsCompat.Type.systemBars());"
+                      + "\n        ctrl.setSystemBarsBehavior("
+                      + "\n            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);"
+                  )
+                  src = src.replace(target, block, 1)
 
           path.write_text(src, encoding="utf-8")
 
+          # Без создания отдельного стиля — только прозрачные бары/вырез, если есть <resources>
           styles_path = Path("android/app/src/main/res/values/styles.xml")
           if styles_path.exists():
               st = styles_path.read_text(encoding="utf-8")
-              add_items = []
-              if "windowFullscreen" not in st:
-                  add_items.append('        <item name="android:windowFullscreen">true</item>')
-              if "windowLayoutInDisplayCutoutMode" not in st:
-                  add_items.append('        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>')
-              if add_items and "</resources>" in st:
-                  extra = "    <style name=\"DurkaFullscreenOverride\" parent=\"Theme.AppCompat.NoActionBar\">\n" + "\n".join(add_items) + "\n    </style>\n</resources>"
-                  st = st.replace("</resources>", extra, 1)
+              if "windowLayoutInDisplayCutoutMode" not in st and "</resources>" in st:
+                  snippet = (
+                      '    <style name="AppTheme.NoActionBar.Fullscreen" parent="Theme.AppCompat.NoActionBar">\n'
+                      '        <item name="android:windowFullscreen">true</item>\n'
+                      '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
+                      '    </style>\n'
+                      '</resources>'
+                  )
+                  st = st.replace("</resources>", snippet, 1)
                   styles_path.write_text(st, encoding="utf-8")
           EOF
 
@@ -105,7 +112,15 @@ jobs:
           set -euo pipefail
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          set +e
+          ./gradlew assembleDebug --console=plain | tee /tmp/gradle.log
+          CODE=${PIPESTATUS[0]}
+          set -e
+          if [ "$CODE" -ne 0 ]; then
+            echo "=== FAILURE SUMMARY ==="
+            grep -nE "FAILURE:|What went wrong:|> Task .* FAILED|error:|exception" /tmp/gradle.log | head -n 60 || true
+            exit "$CODE"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

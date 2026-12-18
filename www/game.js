@@ -136,7 +136,6 @@ function updateEngineAudio(rpm, gas, engagement, running, carId) {
     a.gainRev.gain.setTargetAtTime(0.15 + gas * 0.85 + ratio * 0.35, now, 0.06);
   }
 }
-
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7dd3fc);
 scene.fog = new THREE.Fog(0xbae6fd, 85, 290);
@@ -218,13 +217,13 @@ const hl2114R = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.09), lampMat)
 front2114Group.add(hood2114, beak2114, intake2114, bumper2114, hl2114L, hl2114R);
 car.add(front2114Group);
 
-// Тонкая стойка у края стекла (не режет обзор)
+// [правка салона] одна тонкая стойка у левого края стекла
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
-const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.62, 0.032), pillarMat);
-leftPillar.position.set(-0.84, 1.24, -0.66); leftPillar.rotation.x = -0.34; leftPillar.rotation.z = -0.05;
-const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.62, 0.032), pillarMat);
-rightPillar.position.set(0.84, 1.24, -0.66); rightPillar.rotation.x = -0.34; rightPillar.rotation.z = 0.05;
-car.add(leftPillar, rightPillar);
+const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.58, 0.024), pillarMat);
+leftPillar.position.set(-0.74, 1.22, -0.92);
+leftPillar.rotation.x = -0.42;
+leftPillar.rotation.z = -0.04;
+car.add(leftPillar);
 
 const cabinWheelPivot = new THREE.Group();
 cabinWheelPivot.position.set(-0.38, 0.94, -0.40); cabinWheelPivot.rotation.x = -0.32;
@@ -510,8 +509,19 @@ function stepPhysics(dt) {
   if (state.z < -175) state.z += 340; if (state.z > 175) state.z -= 340;
 
   car.position.set(state.x, 0, state.z); car.rotation.y = state.yaw;
-  cabinCam.position.set(state.x - 0.38 * nRightX, 1.16, state.z - 0.38 * nRightZ + 0.05 * nFwdZ);
-  cabinCam.lookAt(state.x - 0.38 * nRightX + nFwdX * 24, 0.96, state.z - 0.38 * nRightZ + nFwdZ * 24);
+
+  // [правка салона] посадка водителя: чуть назад, выше, взгляд ниже
+  const seatLat = 0.36, seatFwd = -0.10, seatH = 1.13;
+  cabinCam.position.set(
+    state.x - seatLat * nRightX + seatFwd * nFwdX,
+    seatH,
+    state.z - seatLat * nRightZ + seatFwd * nFwdZ
+  );
+  cabinCam.lookAt(
+    cabinCam.position.x + nFwdX * 24,
+    1.04,
+    cabinCam.position.z + nFwdZ * 24
+  );
 
   rearCam.position.set(state.x, 1.32, state.z); rearCam.lookAt(state.x - nFwdX * 30, 1.05, state.z - nFwdZ * 30);
   const lm = new THREE.Vector3(state.x - 0.96 * nRightX + 0.45 * nFwdX, 1.02, state.z - 0.96 * nRightZ + 0.45 * nFwdZ);

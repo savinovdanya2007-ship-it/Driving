@@ -34,16 +34,78 @@ jobs:
 
       - name: Add and sync Capacitor Android
         run: |
+          set -euo pipefail
           if [ ! -d "android" ]; then
             npx cap add android
           fi
           npx cap sync android
 
+      - name: Patch Android fullscreen & cutout
+        run: |
+          set -euo pipefail
+          MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          echo "MAIN_ACTIVITY=$MAIN_ACTIVITY"
+          test -n "$MAIN_ACTIVITY"
+
+          python3 - "$MAIN_ACTIVITY" <<'EOF'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          src = path.read_text(encoding="utf-8")
+
+          imports = [
+              "import android.os.Build;",
+              "import android.view.WindowManager;",
+              "import androidx.core.view.WindowCompat;",
+              "import androidx.core.view.WindowInsetsCompat;",
+              "import androidx.core.view.WindowInsetsControllerCompat;",
+          ]
+          for imp in imports:
+              if imp not in src:
+                  if "import android.os.Bundle;" in src:
+                      src = src.replace("import android.os.Bundle;", "import android.os.Bundle;\n" + imp, 1)
+                  else:
+                      src = imp + "\n" + src
+
+          hook = """super.onCreate(savedInstanceState);
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      getWindow().getAttributes().layoutInDisplayCutoutMode =
+                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                  }
+                  WindowInsetsControllerCompat ctrl =
+                      new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+                  ctrl.hide(WindowInsetsCompat.Type.systemBars());
+                  ctrl.setSystemBarsBehavior(
+                      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);"""
+
+          marker = "super.onCreate(savedInstanceState);"
+          if "WindowInsetsControllerCompat" not in src and marker in src:
+              src = src.replace(marker, hook, 1)
+
+          path.write_text(src, encoding="utf-8")
+
+          styles_path = Path("android/app/src/main/res/values/styles.xml")
+          if styles_path.exists():
+              st = styles_path.read_text(encoding="utf-8")
+              add_items = []
+              if "windowFullscreen" not in st:
+                  add_items.append('        <item name="android:windowFullscreen">true</item>')
+              if "windowLayoutInDisplayCutoutMode" not in st:
+                  add_items.append('        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>')
+              if add_items and "</resources>" in st:
+                  extra = "    <style name=\"DurkaFullscreenOverride\" parent=\"Theme.AppCompat.NoActionBar\">\n" + "\n".join(add_items) + "\n    </style>\n</resources>"
+                  st = st.replace("</resources>", extra, 1)
+                  styles_path.write_text(st, encoding="utf-8")
+          EOF
+
       - name: Build Debug APK
         run: |
+          set -euo pipefail
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

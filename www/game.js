@@ -274,7 +274,10 @@ const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7
 const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.45 });
 const dashMat = new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.82, metalness: 0.08 });
 const trimMat = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.75, metalness: 0.12 });
-const hoodMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.45 });
+const glassMat = new THREE.MeshStandardMaterial({
+  color: 0xa5d8ff, transparent: true, opacity: 0.12, roughness: 0.1, metalness: 0.2,
+  side: THREE.DoubleSide, depthWrite: false
+});
 
 const front2107Group = new THREE.Group();
 const hood2107 = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.32), bodyPaintMat); hood2107.position.set(0, 0.85, -1.36);
@@ -300,38 +303,112 @@ car.add(front2114Group);
 
 const cabinGroup = new THREE.Group();
 car.add(cabinGroup);
-const dashPanel = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 0.44), dashMat);
-dashPanel.position.set(0, 0.92, -0.72);
-const clusterTex = createClusterTexture('vaz2107');
-const clusterPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.18), new THREE.MeshBasicMaterial({ map: clusterTex }));
-clusterPlane.position.set(-0.34, 1.02, -0.5);
-const centerConsole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.42), trimMat);
-centerConsole.position.set(0.1, 0.72, -0.62);
-cabinGroup.add(dashPanel, clusterPlane, centerConsole);
-
-const hoodCabin = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 0.9), hoodMat);
-hoodCabin.position.set(0, 0.86, -1.22);
-car.add(hoodCabin);
-
-const pillarMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
-const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.58, 0.024), pillarMat);
-leftPillar.position.set(-0.74, 1.22, -0.92);
-leftPillar.rotation.x = -0.42;
-leftPillar.rotation.z = -0.04;
-car.add(leftPillar);
-
-const rearMirrorMount = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.08, 0.02), pillarMat);
-rearMirrorMount.position.set(0.0, 1.46, -0.96);
-car.add(rearMirrorMount);
+const clusterMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.15), new THREE.MeshBasicMaterial({ color: 0x14171c }));
 
 const cabinWheelPivot = new THREE.Group();
-cabinWheelPivot.position.set(-0.36, 1.0, -0.52); cabinWheelPivot.rotation.x = -0.42;
-const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 10, 32), darkMat);
-const spokeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.03, 0.022), darkMat);
-const markMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.04), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-markMesh.position.set(0, 0.2, 0);
-cabinWheelPivot.add(rimMesh, spokeMesh, markMesh);
+cabinWheelPivot.position.set(-0.36, 0.92, -0.42);
+cabinWheelPivot.rotation.x = -0.42;
 car.add(cabinWheelPivot);
+
+function addBar(group, a, b, thick, mat) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(thick, len, thick), mat);
+  bar.position.copy(a).add(b).multiplyScalar(0.5);
+  bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  group.add(bar);
+  return bar;
+}
+
+let builtCabinCar = null;
+function buildCabin(carId) {
+  if (builtCabinCar === carId) return;
+  builtCabinCar = carId;
+  const is2107 = carId === 'vaz2107';
+  cabinGroup.clear();
+  cabinWheelPivot.clear();
+
+  if (clusterMesh.material.map) clusterMesh.material.map.dispose();
+  clusterMesh.material.map = createClusterTexture(carId);
+  clusterMesh.material.needsUpdate = true;
+
+  const dashH = is2107 ? 0.2 : 0.26;
+  const dashTop = is2107 ? 0.84 : 0.88;
+  const dashDepth = 0.42;
+  const dashFront = -0.5;
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.56, dashH, dashDepth), dashMat);
+  dash.position.set(0, dashTop - dashH / 2, dashFront - dashDepth / 2);
+  cabinGroup.add(dash);
+
+  const binnacleY = dashTop + 0.08;
+  const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.2, 0.2), trimMat);
+  binnacle.position.set(-0.36, binnacleY, dashFront - 0.1);
+  cabinGroup.add(binnacle);
+  clusterMesh.position.set(-0.36, binnacleY, dashFront - 0.005);
+  cabinGroup.add(clusterMesh);
+
+  if (!is2107) {
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.22), dashMat);
+    visor.position.set(-0.36, binnacleY + 0.13, dashFront - 0.11);
+    cabinGroup.add(visor);
+  }
+
+  const console_ = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.4), trimMat);
+  console_.position.set(0.14, dashTop - 0.1, dashFront - 0.2);
+  cabinGroup.add(console_);
+  const radio = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.02), darkMat);
+  radio.position.set(0.14, dashTop - 0.03, dashFront - 0.01);
+  cabinGroup.add(radio);
+
+  const pillarTop = 1.42;
+  [-0.7, 0.7].forEach((x) => {
+    addBar(cabinGroup, new THREE.Vector3(x, dashTop, -0.5), new THREE.Vector3(x, pillarTop, -1.2), 0.05, trimMat);
+  });
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.06, 1.1), trimMat);
+  roof.position.set(0, pillarTop + 0.03, -0.75);
+  cabinGroup.add(roof);
+
+  const glassDir = new THREE.Vector3(0, pillarTop - dashTop, -0.7).normalize();
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.92), glassMat);
+  glass.position.set(0, (dashTop + pillarTop) / 2, -0.85);
+  glass.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), glassDir);
+  cabinGroup.add(glass);
+
+  const rearMirrorMount = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.08, 0.02), trimMat);
+  rearMirrorMount.position.set(0, pillarTop - 0.04, -1.0);
+  cabinGroup.add(rearMirrorMount);
+  const rearMirror = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.07, 0.03), trimMat);
+  rearMirror.position.set(0, pillarTop - 0.12, -1.02);
+  cabinGroup.add(rearMirror);
+
+  [-1, 1].forEach((side) => {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.18), bodyPaintMat);
+    door.position.set(side * 0.92, 1.0, -0.35);
+    cabinGroup.add(door);
+    addBar(cabinGroup, new THREE.Vector3(side * 0.72, 0.98, -0.45), new THREE.Vector3(side * 0.88, 0.99, -0.38), 0.02, trimMat);
+  });
+
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 12, 32), darkMat);
+  cabinWheelPivot.add(rim);
+  const spokeAngles = is2107 ? [0, Math.PI, -Math.PI / 2] : [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+  spokeAngles.forEach((ang) => {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.02), darkMat);
+    spoke.position.set(Math.cos(ang) * 0.095, Math.sin(ang) * 0.095, 0);
+    spoke.rotation.z = ang;
+    cabinWheelPivot.add(spoke);
+  });
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 16), trimMat);
+  hub.rotation.x = Math.PI / 2;
+  cabinWheelPivot.add(hub);
+  const emblem = new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), chromeMat);
+  emblem.position.z = 0.02;
+  cabinWheelPivot.add(emblem);
+  const markMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.04), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  markMesh.position.set(0, 0.18, 0);
+  cabinWheelPivot.add(markMesh);
+}
+buildCabin('vaz2107');
 
 const gltfLoader = new GLTFLoader();
 const glbSlots = { vaz2107: null, vaz2114: null };
@@ -346,6 +423,7 @@ const glbSlots = { vaz2107: null, vaz2114: null };
 });
 
 function applyCarModel(carId) {
+  buildCabin(carId);
   const is2107 = carId === 'vaz2107';
   const hasGlb = Boolean(glbSlots[carId]);
   front2107Group.visible = is2107 && !hasGlb;
@@ -370,6 +448,7 @@ const state = {
 };
 const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false, clutch: false, brake: false, gas: false };
+let movingTime = 0;
 
 const homeScreenEl = $('home-screen');
 const homeSelectedLabelEl = $('home-selected-label');
@@ -378,9 +457,11 @@ const topSpeedEl = $('top-speed'), topUnitEl = $('top-unit');
 const dashGearEl = $('dash-gear'), dashSpeedEl = $('dash-speed');
 const statDistEl = $('stat-dist'), statNoStallEl = $('stat-nostall');
 const badgeHandbrakeEl = $('badge-handbrake'), hintTextEl = $('hint-text');
+const hintBannerEl = $('hint-banner');
 const btnStartEl = $('btn-start'), btnHandbrakeEl = $('btn-handbrake');
 const btnAutoDriveEl = $('menu-auto'), btnSoundEl = $('menu-sound');
 const btnResetEl = $('menu-reset'), btnSteerModeEl = $('btn-steer-mode');
+const btnMoreEl = $('btn-more'), menuExtraEl = $('menu-extra');
 const hitBorderEl = $('hit-border');
 
 const homeDraft = { carId: 'vaz2107', track: 'range', weather: 'clear-day', auto: 'manual', unit: 'kmh' };
@@ -416,6 +497,7 @@ on($('btn-launch-game'), 'click', async () => {
   applyEnvironmentSettings(); loadCarSounds(state.carId); syncEngineAndBrakeButtons(); if (homeScreenEl) homeScreenEl.classList.add('hidden');
 });
 on($('btn-home'), 'pointerdown', (e) => { e.preventDefault(); if (homeScreenEl) homeScreenEl.classList.remove('hidden'); });
+on(btnMoreEl, 'pointerdown', (e) => { e.preventDefault(); if (menuExtraEl) menuExtraEl.classList.toggle('open'); });
 
 const pedalUI = {
   clutch: { track: document.querySelector('#pedal-clutch .pedal-track'), fill: $('fill-clutch'), cap: $('cap-clutch') },
@@ -638,6 +720,9 @@ function stepPhysics(dt) {
   setText(topSpeedEl, speedDisp); setText(dashSpeedEl, speedDisp);
   setText(statDistEl, `${(state.totalMeters / 1000).toFixed(1)} км`);
   setText(statNoStallEl, `Без заглохания ${(state.noStallMeters / 1000).toFixed(1)} / 10.0 км`);
+
+  movingTime = speedDisp > 3 ? movingTime + dt : 0;
+  setClass(hintBannerEl, 'hidden', movingTime > 4 && tempHintTimer <= 0);
 
   updateEngineAudio(state.rpm, throttle, engagement, state.engineRunning, state.carId);
   if (tempHintTimer > 0) { setText(hintTextEl, tempHintText); setClass(hintTextEl, 'warn', tempHintWarn); }

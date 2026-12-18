@@ -20,13 +20,14 @@
     }
     #hit-border.active { border-color: rgba(239, 68, 68, 0.85); }
 
-    /* Одна компактная верхняя строка без переносов */
+    /* Верхняя строка по референсу: слева кнопки, по центру скорость и передача, справа статистика */
     #top-hud {
       position: fixed; top: 6px; left: 8px; right: 8px;
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px;
       z-index: 25; pointer-events: none;
     }
-    .hud-group { display: flex; flex-wrap: nowrap; gap: 5px; pointer-events: auto; overflow-x: auto; }
+    .hud-group { display: flex; flex-wrap: nowrap; gap: 6px; pointer-events: auto; align-items: center; }
+    .hud-group.right { justify-content: flex-end; }
     .hud-btn, .hud-pill {
       white-space: nowrap; background: rgba(15, 23, 42, 0.8);
       border: 1px solid rgba(148, 163, 184, 0.35); color: #f8fafc;
@@ -37,9 +38,25 @@
     .hud-btn.active-blue { border-color: #38bdf8; color: #7dd3fc; }
     .hidden { display: none !important; }
 
-    /* Зеркала ниже верхней строки, без наложений */
+    #speed-plate {
+      display: flex; align-items: center; gap: 10px; padding: 4px 14px;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.4);
+      border-radius: 11px; pointer-events: none;
+    }
+    #top-speed { font-size: 22px; font-weight: 800; }
+    #top-unit { font-size: 11px; color: #cbd5e1; }
+    #top-gear { font-size: 20px; font-weight: 800; color: #facc15; }
+
+    /* Меню: сюда уехали СБРОС, АВТО, ЗВУК */
+    #menu-extra {
+      position: fixed; top: 46px; left: 8px; z-index: 30;
+      display: none; flex-direction: column; gap: 6px; pointer-events: auto;
+    }
+    #menu-extra.open { display: flex; }
+
+    /* Зеркала под верхней строкой */
     #mirrors-row {
-      position: fixed; top: 42px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 46px; left: 50%; transform: translateX(-50%);
       display: flex; gap: 8px; z-index: 15; pointer-events: none;
     }
     .mirror-box { border: 2px solid rgba(226, 232, 240, 0.55); border-radius: 8px; overflow: hidden; background: #090d14; }
@@ -47,15 +64,16 @@
     #left-mirror { width: 108px; height: 56px; display: block; }
 
     #hint-banner {
-      position: fixed; left: 50%; bottom: 186px; transform: translateX(-50%);
+      position: fixed; left: 50%; top: 110px; transform: translateX(-50%);
       background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148, 163, 184, 0.35);
       border-radius: 9px; padding: 5px 11px; font-size: 11px; z-index: 20; pointer-events: none;
       max-width: 62vw; text-align: center;
     }
     #hint-text.warn { color: #fca5a5; }
 
+    /* Нижняя часть: слева руль и поворот, справа H-КПП и педали */
     #bottom-controls {
-      position: fixed; left: 10px; right: 16px; bottom: 10px;
+      position: fixed; left: 10px; right: 10px; bottom: 10px;
       display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
       z-index: 25; pointer-events: none;
     }
@@ -76,6 +94,8 @@
       content: ""; position: absolute; top: -4px; left: 50%; transform: translateX(-50%);
       width: 10px; height: 18px; background: #facc15; border-radius: 3px;
     }
+
+    .right-cluster { pointer-events: auto; display: flex; align-items: flex-end; gap: 10px; }
 
     #h-shifter {
       position: relative; width: 118px; height: 124px;
@@ -140,21 +160,28 @@
 
   <div id="top-hud">
     <div class="hud-group">
-      <button id="btn-home" class="hud-btn">МЕНЮ</button>
+      <button id="btn-home" class="hud-btn">☰ МЕНЮ</button>
       <button id="btn-start" class="hud-btn active-green">START</button>
       <button id="btn-handbrake" class="hud-btn active-orange">(P) РУЧНИК</button>
-      <button id="btn-auto-drive" class="hud-btn">🤖 АВТО: ВЫКЛ</button>
-      <button id="btn-sound" class="hud-btn active-green">🔊 ЗВУК</button>
-      <button id="btn-reset" class="hud-btn">↺ СБРОС</button>
+      <button id="btn-steer-mode" class="hud-btn">⚙ КНОПКИ</button>
     </div>
-    <div class="hud-group">
+    <div id="speed-plate">
+      <span id="top-speed">0</span>
+      <span id="top-unit">км/ч</span>
+      <span id="top-gear">N</span>
+    </div>
+    <div class="hud-group right">
       <span id="stat-car" class="hud-pill">ВАЗ-2107</span>
-      <span id="top-gear" class="hud-pill">N</span>
-      <span class="hud-pill"><span id="top-speed">0</span> <span id="top-unit">км/ч</span></span>
       <span id="stat-dist" class="hud-pill">0.0 км</span>
       <span id="stat-nostall" class="hud-pill">Без заглохания 0.0 / 10.0 км</span>
       <span id="badge-handbrake" class="hud-pill">РУЧНИК</span>
     </div>
+  </div>
+
+  <div id="menu-extra">
+    <button id="menu-auto" class="hud-btn">🤖 АВТО: ВЫКЛ</button>
+    <button id="menu-sound" class="hud-btn active-green">🔊 ЗВУК</button>
+    <button id="menu-reset" class="hud-btn">↺ СБРОС</button>
   </div>
 
   <div id="mirrors-row">
@@ -166,7 +193,6 @@
 
   <div id="bottom-controls">
     <div class="ctrl-cluster">
-      <button id="btn-steer-mode" class="hud-btn">⚙ КНОПКИ</button>
       <div id="steer-buttons">
         <button id="btn-left" class="steer-btn">◀</button>
         <button id="btn-right" class="steer-btn">▶</button>
@@ -174,7 +200,7 @@
       <div id="wheel-overlay"></div>
     </div>
 
-    <div class="ctrl-cluster">
+    <div class="right-cluster">
       <div id="h-shifter">
         <div class="gear-node" data-gear="1">1</div><div class="gear-node" data-gear="3">3</div><div class="gear-node" data-gear="5">5</div>
         <div class="gear-node active" data-gear="N">N</div>

@@ -319,10 +319,12 @@ function buildCabin(carId, wheelPivot) {
     cabinDialTexCache.set(carKey, dialTex);
   }
 
+  // Приборка и колодец подняты: циферблаты выше верхней кромки руля
   const dashDepth = is2114 ? 0.56 : 0.46;
   const dashHeight = is2114 ? 0.26 : 0.22;
-  const dashY = is2114 ? 0.89 : 0.86;
+  const dashY = is2114 ? 1.00 : 0.98;
   const dashZ = -0.78;
+  const bezelY = 1.10;
 
   const dash = new THREE.Mesh(new THREE.BoxGeometry(1.46, dashHeight, dashDepth), dashMat);
   dash.position.set(0, dashY, dashZ);
@@ -330,16 +332,16 @@ function buildCabin(carId, wheelPivot) {
 
   const bezelWidth = is2114 ? 0.56 : 0.48;
   const bezel = new THREE.Mesh(new THREE.BoxGeometry(bezelWidth, 0.145, 0.13), darkMat);
-  bezel.position.set(-0.36, 1.02, -0.66);
+  bezel.position.set(-0.36, bezelY, -0.66);
   cabin.add(bezel);
 
   const dialFace = new THREE.Mesh(new THREE.PlaneGeometry(bezelWidth - 0.04, 0.115), new THREE.MeshBasicMaterial({ map: dialTex }));
-  dialFace.position.set(-0.36, 1.02, -0.593);
+  dialFace.position.set(-0.36, bezelY, -0.593);
   cabin.add(dialFace);
 
   if (is2114) {
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.045, 0.25), dashMat);
-    visor.position.set(-0.36, 1.115, -0.66);
+    visor.position.set(-0.36, 1.20, -0.66);
     visor.rotation.x = 0.18;
     cabin.add(visor);
 
@@ -416,7 +418,8 @@ function buildCabin(carId, wheelPivot) {
 
   if (wheelPivot) {
     wheelPivot.clear();
-    wheelPivot.position.set(-0.36, 0.92, -0.42);
+    // Руль опущен и приближен к водителю, чтобы не перекрывать колодец с циферблатами
+    wheelPivot.position.set(-0.36, 0.78, -0.36);
     wheelPivot.rotation.set(-0.35, 0, 0);
 
     const wheelRadius = 0.175;
@@ -609,8 +612,13 @@ const gearNodes = Array.from(document.querySelectorAll('.gear-node'));
 let tempHintTimer = 0, tempHintText = '', tempHintWarn = false;
 function showTempHint(text, warn = false) { tempHintText = text; tempHintWarn = warn; tempHintTimer = 2.2; }
 
+// Переключение передачи, включая N, требует выжатого сцепления, если мотор работает.
+// Когда мотор заглушен, N включается свободно, чтобы можно было завести двигатель.
 function setGear(g) {
-  if (g !== 'N' && state.gear !== g && pedals.clutch < 0.45) { showTempHint('Выжми сцепление перед включением передачи!', true); return; }
+  if (state.engineRunning && g !== state.gear && pedals.clutch < 0.45) {
+    showTempHint('Выжми сцепление перед переключением передачи!', true);
+    return;
+  }
   state.gear = g;
   setText(topGearEl, g);
   gearNodes.forEach((n) => n.classList.toggle('active', n.dataset.gear === g));
@@ -720,10 +728,12 @@ function stepPhysics(dt) {
   cabinWheelPivot.rotation.z = wheelVisualRot;
   if (wheelOverlay) wheelOverlay.style.transform = `rotate(${-THREE.MathUtils.radToDeg(wheelVisualRot)}deg)`;
 
+  // Сцепление: полностью замкнуто до 0.25 хода, полностью разомкнуто от 0.70.
+  // Широкая мягкая зона подхвата (smoothstep), трогание только через неё, без автогаза.
   const clutchPos = pedals.clutch;
   let engagement = 0;
-  if (clutchPos <= 0.30) engagement = 1;
-  else if (clutchPos < 0.60) { const t = (0.60 - clutchPos) / 0.30; engagement = t * t * (3 - 2 * t); }
+  if (clutchPos <= 0.25) engagement = 1;
+  else if (clutchPos < 0.70) { const t = (0.70 - clutchPos) / 0.45; engagement = t * t * (3 - 2 * t); }
 
   const totalRatio = (spec.gears[state.gear] || 0) * spec.finalDrive;
   const fwdX = -Math.sin(state.yaw), fwdZ = -Math.cos(state.yaw);

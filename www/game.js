@@ -266,7 +266,6 @@ function applyCarModel(carId) {
     builtCabinFor = carId;
   }
   const is2107 = carId === 'vaz2107';
-  // Кузов всегда виден для обеих машин, салон из GLB ставится внутрь кабины
   front2107Group.visible = is2107;
   front2114Group.visible = !is2107;
   if (glbSlots.vaz2107) glbSlots.vaz2107.visible = false;
@@ -574,8 +573,9 @@ function stepPhysics(dt) {
 
   car.position.set(state.x, 0, state.z);
   car.rotation.y = state.yaw;
-  cabinCam.position.set(state.x - 0.38 * nRightX, 1.16, state.z - 0.38 * nRightZ + 0.05 * nFwdZ);
-  cabinCam.lookAt(state.x - 0.38 * nRightX + nFwdX * 24, 0.96, state.z - 0.38 * nRightZ + nFwdZ * 24);
+  // Камера водителя: ближе к центру салона и вперёд, на месте водителя
+  cabinCam.position.set(state.x - 0.12 * nRightX + 0.25 * nFwdX, 1.12, state.z - 0.12 * nRightZ + 0.25 * nFwdZ);
+  cabinCam.lookAt(state.x - 0.12 * nRightX + nFwdX * 24, 0.96, state.z - 0.12 * nRightZ + nFwdZ * 24);
 
   rearCam.position.set(state.x, 1.32, state.z);
   rearCam.lookAt(state.x - nFwdX * 30, 1.05, state.z - nFwdZ * 30);

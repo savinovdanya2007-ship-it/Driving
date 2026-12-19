@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// Стартовые смещения (метры). Подгоняются по скрину из игры, только эти две строки.
+// Стартовые смещения (метры). Подгоняются по скрину из игры.
 export const WHEEL_OFFSET = {
   vaz2107: new THREE.Vector3(-0.36, 0.92, -0.42),
   vaz2114: new THREE.Vector3(0, 0.71, -0.40)
@@ -10,16 +10,32 @@ export const WHEEL_OFFSET = {
 const loader = new GLTFLoader();
 const modelCache = new Map();
 
+// Временный вывод ошибки на экран, чтобы увидеть причину без консоли
+function showCabinError(text) {
+  const el = document.getElementById('hint-text');
+  if (el) {
+    el.textContent = 'ОШИБКА КАБИНЫ: ' + text;
+    el.classList.add('warn');
+  }
+}
+
 function loadModel(carId) {
   if (!modelCache.has(carId)) {
     modelCache.set(carId, new Promise((resolve) => {
-      loader.load(`./assets/${carId}.glb`, (gltf) => resolve(gltf.scene), undefined, () => resolve(null));
+      loader.load(
+        `./assets/${carId}.glb`,
+        (gltf) => resolve(gltf.scene),
+        undefined,
+        (err) => {
+          showCabinError(`${carId}.glb не загрузился: ${err?.message || err}`);
+          resolve(null);
+        }
+      );
     }));
   }
   return modelCache.get(carId);
 }
 
-// Простая запасная кабина из примитивов для 2107 (если модели нет)
 function buildFallback2107(wheelPivot) {
   const g = new THREE.Group();
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.82 });
@@ -40,7 +56,6 @@ function buildFallback2107(wheelPivot) {
   return g;
 }
 
-// Строит кабину для машины. Возвращает группу сразу, модель подменяется, когда загрузится.
 export function buildCabin(carId, wheelPivot) {
   const cabin = new THREE.Group();
   cabin.name = `cabin_${carId}`;

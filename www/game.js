@@ -243,7 +243,6 @@ car.add(front2114Group);
 const cabinWheelPivot = new THREE.Group();
 car.add(cabinWheelPivot);
 
-const roofY = 1.42;
 let cabinGroup = null;
 let builtCabinFor = null;
 
@@ -267,11 +266,11 @@ function applyCarModel(carId) {
     builtCabinFor = carId;
   }
   const is2107 = carId === 'vaz2107';
-  const hasGlb = Boolean(glbSlots[carId]);
-  front2107Group.visible = is2107 && !hasGlb;
-  front2114Group.visible = !is2107 && !hasGlb;
-  if (glbSlots.vaz2107) glbSlots.vaz2107.visible = is2107;
-  if (glbSlots.vaz2114) glbSlots.vaz2114.visible = !is2107;
+  // Кузов всегда виден для обеих машин, салон из GLB ставится внутрь кабины
+  front2107Group.visible = is2107;
+  front2114Group.visible = !is2107;
+  if (glbSlots.vaz2107) glbSlots.vaz2107.visible = false;
+  if (glbSlots.vaz2114) glbSlots.vaz2114.visible = false;
   bodyPaintMat.color.setHex(is2107 ? 0xe2e8f0 : 0x60a5fa);
 }
 

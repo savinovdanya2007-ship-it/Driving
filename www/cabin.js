@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// Стартовые смещения (метры). Подгоняются по скрину из игры.
-export const WHEEL_OFFSET = {
-  vaz2107: new THREE.Vector3(-0.36, 0.92, -0.42),
-  vaz2114: new THREE.Vector3(0, 0.71, -0.40)
-};
+// Смещение руля ВАЗ-2107 (метры). Подгонять по скрину из игры.
+export const WHEEL_OFFSET = new THREE.Vector3(-0.36, 0.92, -0.42);
 
 const loader = new GLTFLoader();
-const modelCache = new Map();
+let cachedModel = null;
+let loadPromise = null;
 
 function showCabinInfo(text, warn = false) {
   const el = document.getElementById('hint-text');
@@ -18,39 +16,41 @@ function showCabinInfo(text, warn = false) {
   }
 }
 
-function loadModel(carId) {
-  if (!modelCache.has(carId)) {
-    modelCache.set(carId, new Promise((resolve) => {
+function loadModel() {
+  if (!loadPromise) {
+    loadPromise = new Promise((resolve) => {
       loader.load(
-        `./assets/${carId}.glb`,
+        './assets/vaz2107.glb',
         (gltf) => {
           let meshes = 0;
           gltf.scene.traverse((o) => { if (o.isMesh) meshes++; });
-          showCabinInfo(`${carId}: загружено мешей ${meshes}`);
-          resolve(gltf.scene);
+          showCabinInfo(`vaz2107: загружено мешей ${meshes}`);
+          cachedModel = gltf.scene;
+          resolve(cachedModel);
         },
         undefined,
         (err) => {
-          showCabinInfo(`ОШИБКА ${carId}: ${err?.message || err}`, true);
+          showCabinInfo(`ОШИБКА vaz2107: ${err?.message || err}`, true);
           resolve(null);
         }
       );
-    }));
+    });
   }
-  return modelCache.get(carId);
+  return loadPromise;
 }
 
-export function buildCabin(carId, wheelPivot) {
+// Возвращает группу кабины 2107. Пока модель грузится, группа пустая.
+export function buildCabin(wheelPivot) {
   const cabin = new THREE.Group();
-  cabin.name = `cabin_${carId}`;
+  cabin.name = 'cabin_vaz2107';
 
-  loadModel(carId).then((scene) => {
+  loadModel().then((scene) => {
     if (!scene) return;
     cabin.clear();
     const wheelMesh = scene.getObjectByName('steering_wheel');
     if (wheelMesh && wheelPivot) {
       wheelPivot.clear();
-      wheelPivot.position.copy(WHEEL_OFFSET[carId] || new THREE.Vector3());
+      wheelPivot.position.copy(WHEEL_OFFSET);
       wheelPivot.rotation.set(-0.35, 0, 0);
       wheelMesh.removeFromParent();
       wheelMesh.position.set(0, 0, 0);

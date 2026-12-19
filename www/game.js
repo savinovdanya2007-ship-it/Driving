@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildCabin as buildCabinNew } from './cabin.js';
 
 const $ = (id) => document.getElementById(id);
 const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
@@ -215,9 +216,6 @@ const bodyPaintMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness
 const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.9, roughness: 0.18 });
 const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.75 });
 const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.45 });
-const dashMat = new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.82, metalness: 0.08 });
-const trimMat = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.75, metalness: 0.12 });
-const pillarMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
 
 const front2107Group = new THREE.Group();
 const hood2107 = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.32), bodyPaintMat); hood2107.position.set(0, 0.85, -1.36);
@@ -245,243 +243,9 @@ car.add(front2114Group);
 const cabinWheelPivot = new THREE.Group();
 car.add(cabinWheelPivot);
 
-const cabinDialTexCache = new Map();
-
-function buildCabin(carId, wheelPivot) {
-  const is2114 = carId === 'vaz2114' || carId === '2114';
-  const carKey = is2114 ? '2114' : '2107';
-  const cabin = new THREE.Group();
-  cabin.name = `cabin_${carKey}`;
-
-  let dialTex = cabinDialTexCache.get(carKey);
-  if (!dialTex) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 160;
-    const ctx = canvas.getContext('2d');
-
-    ctx.fillStyle = '#090b0f';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = '#6c7685';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
-
-    const drawDial = (cx, cy, r, line1, line2) => {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#050608';
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#cfd7e3';
-      ctx.stroke();
-
-      for (let i = 0; i <= 10; i++) {
-        const angle = Math.PI * 0.78 + (i / 10) * Math.PI * 1.44;
-        const inner = i % 2 === 0 ? r - 15 : r - 9;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
-        ctx.lineTo(cx + Math.cos(angle) * (r - 2), cy + Math.sin(angle) * (r - 2));
-        ctx.strokeStyle = i >= 8 ? '#d9534f' : '#dce3ec';
-        ctx.lineWidth = i % 2 === 0 ? 3 : 1.5;
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = '#b9c4d2';
-      ctx.font = '600 16px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(line1, cx, cy + r * 0.52);
-      if (line2) {
-        ctx.font = '500 12px sans-serif';
-        ctx.fillText(line2, cx, cy + r * 0.76);
-      }
-    };
-
-    if (is2114) {
-      drawDial(136, 84, 52, 'x1000', 'RPM');
-      drawDial(376, 84, 52, 'КМ/Ч', '');
-      ctx.fillStyle = '#12202b';
-      ctx.fillRect(214, 54, 84, 56);
-      ctx.strokeStyle = '#4f6d82';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(214, 54, 84, 56);
-      ctx.fillStyle = '#8fd3ff';
-      ctx.font = '700 15px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('LCD', 256, 87);
-    } else {
-      drawDial(150, 84, 54, 'x100', 'ОБ/МИН');
-      drawDial(362, 84, 54, 'КМ/Ч', '');
-    }
-
-    dialTex = new THREE.CanvasTexture(canvas);
-    dialTex.colorSpace = THREE.SRGBColorSpace;
-    dialTex.needsUpdate = true;
-    cabinDialTexCache.set(carKey, dialTex);
-  }
-
-  // Приборка и колодец подняты: циферблаты выше верхней кромки руля
-  const dashDepth = is2114 ? 0.56 : 0.46;
-  const dashHeight = is2114 ? 0.26 : 0.22;
-  const dashY = is2114 ? 1.00 : 0.98;
-  const dashZ = -0.78;
-  const bezelY = 1.10;
-
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.46, dashHeight, dashDepth), dashMat);
-  dash.position.set(0, dashY, dashZ);
-  cabin.add(dash);
-
-  const bezelWidth = is2114 ? 0.56 : 0.48;
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(bezelWidth, 0.145, 0.13), darkMat);
-  bezel.position.set(-0.36, bezelY, -0.66);
-  cabin.add(bezel);
-
-  const dialFace = new THREE.Mesh(new THREE.PlaneGeometry(bezelWidth - 0.04, 0.115), new THREE.MeshBasicMaterial({ map: dialTex }));
-  dialFace.position.set(-0.36, bezelY, -0.593);
-  cabin.add(dialFace);
-
-  if (is2114) {
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.045, 0.25), dashMat);
-    visor.position.set(-0.36, 1.20, -0.66);
-    visor.rotation.x = 0.18;
-    cabin.add(visor);
-
-    const centerConsole = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.44), trimMat);
-    centerConsole.position.set(0.06, 0.67, -0.66);
-    cabin.add(centerConsole);
-
-    [-0.04, 0.06, 0.16].forEach((vx) => {
-      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.03), darkMat);
-      vent.position.set(vx, 0.81, -0.435);
-      cabin.add(vent);
-    });
-
-    const heater = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.085, 0.035), darkMat);
-    heater.position.set(0.06, 0.71, -0.435);
-    cabin.add(heater);
-  } else {
-    const flatLip = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.02, dashDepth), dashMat);
-    flatLip.position.set(0, dashY + dashHeight * 0.5 + 0.01, dashZ);
-    cabin.add(flatLip);
-
-    const centerPanel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.32), trimMat);
-    centerPanel.position.set(0.04, 0.72, -0.68);
-    cabin.add(centerPanel);
-
-    [-0.03, 0.04, 0.11].forEach((vx) => {
-      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.05, 0.025), darkMat);
-      vent.position.set(vx, 0.82, -0.515);
-      cabin.add(vent);
-    });
-  }
-
-  const shifterBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.06, 12), darkMat);
-  shifterBase.position.set(0.04, 0.54, -0.44);
-  cabin.add(shifterBase);
-
-  const shifterStick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.22, 10), chromeMat);
-  shifterStick.position.set(0.04, 0.66, -0.44);
-  cabin.add(shifterStick);
-
-  const shifterKnob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), darkMat);
-  shifterKnob.position.set(0.04, 0.77, -0.44);
-  cabin.add(shifterKnob);
-
-  const roofY = 1.42;
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.06, 1.32), bodyPaintMat);
-  roof.position.set(0, roofY, -0.24);
-  cabin.add(roof);
-
-  const startY = dashY + dashHeight * 0.5;
-  const endY = roofY - 0.02;
-  const startZ = -0.62;
-  const endZ = -0.90;
-  const pillarLen = Math.hypot(endY - startY, endZ - startZ);
-  const pillarPitch = Math.atan2(endZ - startZ, endY - startY);
-  const pillarCenterY = (startY + endY) * 0.5;
-  const pillarCenterZ = (startZ + endZ) * 0.5;
-
-  [-0.69, 0.69].forEach((px, i) => {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, pillarLen, 0.05), pillarMat);
-    pillar.name = i === 0 ? 'cabin_pillar_left' : 'cabin_pillar_right';
-    pillar.position.set(px, pillarCenterY, pillarCenterZ);
-    pillar.rotation.x = -pillarPitch;
-    cabin.add(pillar);
-  });
-
-  const glassMat = new THREE.MeshBasicMaterial({
-    color: 0xcbe2f5, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide
-  });
-  const windshield = new THREE.Mesh(new THREE.PlaneGeometry(1.33, pillarLen), glassMat);
-  windshield.position.set(0, pillarCenterY, pillarCenterZ);
-  windshield.rotation.x = -pillarPitch;
-  cabin.add(windshield);
-
-  if (wheelPivot) {
-    wheelPivot.clear();
-    // Руль опущен и приближен к водителю, чтобы не перекрывать колодец с циферблатами
-    wheelPivot.position.set(-0.36, 0.78, -0.36);
-    wheelPivot.rotation.set(-0.35, 0, 0);
-
-    const wheelRadius = 0.175;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(wheelRadius, 0.02, 12, 28), dashMat);
-    wheelPivot.add(rim);
-
-    if (is2114) {
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.068, 0.045), trimMat);
-      pad.position.set(0, 0, 0.012);
-      wheelPivot.add(pad);
-      [0, Math.PI, Math.PI * 0.5, -Math.PI * 0.5].forEach((ang) => {
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.032, wheelRadius - 0.025, 0.018), dashMat);
-        const mid = wheelRadius * 0.52;
-        spoke.position.set(Math.cos(ang) * mid, Math.sin(ang) * mid, 0);
-        spoke.rotation.z = ang - Math.PI * 0.5;
-        wheelPivot.add(spoke);
-      });
-    } else {
-      const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.036, 16), chromeMat);
-      emblem.rotation.x = Math.PI * 0.5;
-      emblem.position.set(0, 0, 0.012);
-      wheelPivot.add(emblem);
-      [Math.PI * 0.5, Math.PI * 1.18, -Math.PI * 0.18].forEach((ang) => {
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.03, wheelRadius - 0.025, 0.018), dashMat);
-        const mid = wheelRadius * 0.52;
-        spoke.position.set(Math.cos(ang) * mid, Math.sin(ang) * mid, 0);
-        spoke.rotation.z = ang - Math.PI * 0.5;
-        wheelPivot.add(spoke);
-      });
-    }
-    cabin.add(wheelPivot);
-  }
-
-  const innerMirror = new THREE.Group();
-  innerMirror.position.set(0, roofY - 0.08, -0.74);
-  const roofMount = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.065, 0.026), darkMat);
-  roofMount.position.set(0, 0.048, 0.02);
-  innerMirror.add(roofMount);
-  const innerCase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.03), darkMat);
-  const innerGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.205, 0.042), chromeMat);
-  innerGlass.position.set(0, 0, 0.016);
-  innerMirror.add(innerCase, innerGlass);
-  cabin.add(innerMirror);
-
-  [
-    { x: -0.82, doorX: -0.73, dir: -1 },
-    { x: 0.82, doorX: 0.73, dir: 1 }
-  ].forEach(({ x, doorX, dir }) => {
-    const mGroup = new THREE.Group();
-    mGroup.position.set(x, 1.02, -0.66);
-    const doorBracket = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x - doorX) + 0.03, 0.026, 0.032), darkMat);
-    doorBracket.position.set((doorX - x) * 0.5, -0.02, 0);
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.13, 0.16), is2114 ? bodyPaintMat : darkMat);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.11), chromeMat);
-    glass.rotation.y = dir * (Math.PI * 0.5);
-    glass.position.set(dir * 0.041, 0, 0);
-    mGroup.add(doorBracket, housing, glass);
-    cabin.add(mGroup);
-  });
-
-  return cabin;
-}
+const roofY = 1.42;
+let cabinGroup = null;
+let builtCabinFor = null;
 
 const gltfLoader = new GLTFLoader();
 const glbSlots = { vaz2107: null, vaz2114: null };
@@ -495,13 +259,10 @@ const glbSlots = { vaz2107: null, vaz2114: null };
   }, undefined, () => {});
 });
 
-let cabinGroup = null;
-let builtCabinFor = null;
-
 function applyCarModel(carId) {
   if (builtCabinFor !== carId) {
     if (cabinGroup) car.remove(cabinGroup);
-    cabinGroup = buildCabin(carId, cabinWheelPivot);
+    cabinGroup = buildCabinNew(carId, cabinWheelPivot);
     car.add(cabinGroup);
     builtCabinFor = carId;
   }

@@ -21,62 +21,52 @@
     #hit-border.active { border-color: rgba(239, 68, 68, 0.85); }
 
     .hud-btn, .hud-pill {
-      white-space: nowrap; background: rgba(15, 23, 42, 0.8);
+      white-space: nowrap; background: rgba(15, 23, 42, 0.82);
       border: 1px solid rgba(148, 163, 184, 0.35); color: #f8fafc;
-      border-radius: 9px; padding: 6px 10px; font-size: 12px; font-weight: 700;
+      border-radius: 9px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .hud-btn.active-green { border-color: #22c55e; color: #86efac; }
     .hud-btn.active-orange { border-color: #f97316; color: #fdba74; }
     .hud-btn.active-blue { border-color: #38bdf8; color: #7dd3fc; }
     .hidden { display: none !important; }
 
-    /* Верхний левый угол: камера, пауза, кнопка руля/меню */
-    #top-left {
-      position: fixed; top: 8px; left: 8px; display: flex; gap: 8px; align-items: center; z-index: 25;
+    /* Верхняя строка одной линией: МЕНЮ, АВТО, ЗВУК, СБРОС, режим руля, START, (P) */
+    #top-hud {
+      position: fixed; top: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      z-index: 25; pointer-events: none;
     }
-    .icon-btn {
-      width: 64px; height: 46px; display: grid; place-items: center; font-size: 20px;
-      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.45);
-      border-radius: 12px; color: #f8fafc; cursor: pointer;
-    }
-    #btn-steer-mode { width: auto; padding: 0 14px; font-size: 14px; font-weight: 800; }
+    .hud-group { display: flex; flex-wrap: nowrap; gap: 6px; pointer-events: auto; align-items: center; }
 
-    /* Верхний центр: передача, скорость, полоса оборотов */
+    /* Полоса оборотов и скорость по центру */
     #speed-plate {
-      position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 12px; padding: 8px 18px 12px;
+      position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 12px; padding: 6px 16px 10px;
       background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.4);
-      border-radius: 12px; z-index: 25; pointer-events: none; min-width: 190px;
+      border-radius: 12px; z-index: 25; pointer-events: none; min-width: 180px;
     }
-    #top-gear { font-size: 26px; font-weight: 800; color: #38bdf8; }
-    #top-speed { font-size: 26px; font-weight: 800; }
+    #top-gear { font-size: 24px; font-weight: 800; color: #38bdf8; }
+    #top-speed { font-size: 24px; font-weight: 800; }
     #top-unit { font-size: 11px; color: #cbd5e1; }
     #speed-plate .rpm-line { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 4px; background: #1e293b; border-radius: 3px; overflow: hidden; }
     #speed-plate .rpm-line i { display: block; height: 100%; width: 0%; background: #38bdf8; }
 
-    /* Верхний правый угол: START и (P) */
-    #top-right {
-      position: fixed; top: 8px; right: 8px; display: flex; gap: 8px; align-items: center; z-index: 25;
-    }
-    #btn-start, #btn-handbrake { height: 46px; padding: 0 16px; font-size: 16px; }
-
     /* Статистика под верхней строкой слева */
     #stats {
-      position: fixed; top: 62px; left: 8px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+      position: fixed; top: 58px; left: 8px; display: flex; flex-direction: row; gap: 6px; align-items: center;
       z-index: 20; pointer-events: none;
     }
     #stats .hud-pill { font-size: 11px; padding: 3px 8px; }
 
-    /* Меню: открывается кнопкой руля/меню */
+    /* Меню АВТО/ЗВУК/СБРОС открывается кнопкой ⋯ */
     #menu-extra {
       position: fixed; top: 60px; left: 8px; z-index: 30;
       display: none; flex-direction: column; gap: 6px;
     }
     #menu-extra.open { display: flex; }
 
-    /* Зеркала под верхней строкой */
     #mirrors-row {
-      position: fixed; top: 110px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 108px; left: 50%; transform: translateX(-50%);
       display: flex; gap: 8px; z-index: 15; pointer-events: none;
     }
     .mirror-box { border: 2px solid rgba(226, 232, 240, 0.55); border-radius: 8px; overflow: hidden; background: #090d14; }
@@ -90,7 +80,7 @@
     }
     #hint-text.warn { color: #fca5a5; }
 
-    /* Руль слева внизу: круг в режиме РУЛЬ, ◀ ▶ в режиме КНОПКИ */
+    /* Руль слева внизу: ◀ ▶ или круг */
     #steer-area { position: fixed; left: 10px; bottom: 10px; z-index: 25; pointer-events: auto; }
     #steer-buttons { display: none; gap: 8px; }
     #steer-buttons.visible { display: flex; }
@@ -101,7 +91,7 @@
     }
     .steer-btn.pressed { background: rgba(56, 189, 248, 0.35); }
     #wheel-overlay {
-      display: none; width: 150px; height: 150px; border-radius: 50%;
+      display: none; width: 130px; height: 130px; border-radius: 50%;
       border: 8px solid #e2e8f0; background: rgba(15, 23, 42, 0.65); position: relative;
     }
     #wheel-overlay.visible { display: block; }
@@ -110,7 +100,7 @@
       width: 10px; height: 18px; background: #facc15; border-radius: 3px;
     }
 
-    /* Правый нижний угол: H-КПП и педали с подписями сверху */
+    /* Правый нижний угол: H-КПП с подписями, педали с подписями сверху */
     #right-cluster {
       position: fixed; right: 10px; bottom: 10px; display: flex; align-items: flex-end; gap: 10px; z-index: 25; pointer-events: auto;
     }
@@ -175,23 +165,24 @@
   <div id="scene-container"></div>
   <div id="hit-border"></div>
 
-  <div id="top-left">
-    <button id="btn-camera" class="icon-btn">📷</button>
-    <button id="btn-pause" class="icon-btn">⏸</button>
-    <button id="btn-steer-mode" class="icon-btn">🛞 РУЛЬ</button>
-    <button id="btn-home" class="icon-btn">☰</button>
-    <button id="btn-more" class="icon-btn">⋯</button>
+  <div id="top-hud">
+    <div class="hud-group">
+      <button id="btn-home" class="hud-btn">🏠 МЕНЮ</button>
+      <button id="btn-more" class="hud-btn">⋯</button>
+      <button id="btn-camera" class="hud-btn">📷</button>
+      <button id="btn-pause" class="hud-btn">⏸</button>
+      <button id="btn-steer-mode" class="hud-btn">🛞 РУЛЬ</button>
+    </div>
+    <div class="hud-group">
+      <button id="btn-start" class="hud-btn active-green">🔑 START</button>
+      <button id="btn-handbrake" class="hud-btn active-orange">(P)</button>
+    </div>
   </div>
 
   <div id="speed-plate">
     <span id="top-gear">N</span>
     <span><span id="top-speed">0</span> <span id="top-unit">км/ч</span></span>
     <div class="rpm-line"><i id="rpm-fill"></i></div>
-  </div>
-
-  <div id="top-right">
-    <button id="btn-start" class="hud-btn active-green">START</button>
-    <button id="btn-handbrake" class="hud-btn active-orange">(P)</button>
   </div>
 
   <div id="stats">
@@ -219,7 +210,7 @@
       <button id="btn-left" class="steer-btn">◀</button>
       <button id="btn-right" class="steer-btn">▶</button>
     </div>
-    <div id="wheel-overlay" class="visible"></div>
+    <div id="wheel-overlay"></div>
   </div>
 
   <div id="right-cluster">

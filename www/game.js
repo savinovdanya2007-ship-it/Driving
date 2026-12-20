@@ -211,7 +211,6 @@ car.add(cabinWheelPivot);
 
 const gltfLoader = new GLTFLoader();
 let cabinGroup = null;
-let carModelLoaded = false;
 
 // Кабина 2107 из vaz2107.glb (кузов + салон). Запасной кубической кабины нет.
 cabinGroup = buildCabin(cabinWheelPivot);
@@ -508,9 +507,9 @@ function stepPhysics(dt) {
 
   car.position.set(state.x, 0, state.z);
   car.rotation.y = state.yaw;
-  // Камера водителя: место водителя, смотрит вперёд через лобовое
-  cabinCam.position.set(state.x - 0.12 * nRightX + 0.25 * nFwdX, 1.12, state.z - 0.12 * nRightZ + 0.25 * nFwdZ);
-  cabinCam.lookAt(state.x - 0.12 * nRightX + nFwdX * 24, 0.96, state.z - 0.12 * nRightZ + nFwdZ * 24);
+  // Камера водителя: опущена к уровню руля и сдвинута к левому ряду (место водителя)
+  cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, 1.02, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
+  cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, 0.95, state.z - 0.30 * nRightZ + nFwdZ * 24);
 
   rearCam.position.set(state.x, 1.32, state.z);
   rearCam.lookAt(state.x - nFwdX * 30, 1.05, state.z - nFwdZ * 30);

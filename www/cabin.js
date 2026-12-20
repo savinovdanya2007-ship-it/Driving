@@ -4,8 +4,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Смещение руля ВАЗ-2107 (метры). Подгонять по скрину из игры.
 export const WHEEL_OFFSET = new THREE.Vector3(-0.36, 0.92, -0.42);
 
+// Поворот всей модели вокруг вертикальной оси (радианы). Меняется только здесь.
+export const MODEL_YAW = Math.PI / 2;
+
 const loader = new GLTFLoader();
-let cachedModel = null;
 let loadPromise = null;
 
 function showCabinInfo(text, warn = false) {
@@ -25,8 +27,7 @@ function loadModel() {
           let meshes = 0;
           gltf.scene.traverse((o) => { if (o.isMesh) meshes++; });
           showCabinInfo(`vaz2107: загружено мешей ${meshes}`);
-          cachedModel = gltf.scene;
-          resolve(cachedModel);
+          resolve(gltf.scene);
         },
         undefined,
         (err) => {
@@ -39,7 +40,7 @@ function loadModel() {
   return loadPromise;
 }
 
-// Возвращает группу кабины 2107. Пока модель грузится, группа пустая.
+// Возвращает группу кабины 2107. Модель добавляется, когда загрузится.
 export function buildCabin(wheelPivot) {
   const cabin = new THREE.Group();
   cabin.name = 'cabin_vaz2107';
@@ -47,6 +48,8 @@ export function buildCabin(wheelPivot) {
   loadModel().then((scene) => {
     if (!scene) return;
     cabin.clear();
+    // Поворот модели, чтобы её перёд совпал с направлением движения в игре
+    scene.rotation.y = MODEL_YAW;
     const wheelMesh = scene.getObjectByName('steering_wheel');
     if (wheelMesh && wheelPivot) {
       wheelPivot.clear();

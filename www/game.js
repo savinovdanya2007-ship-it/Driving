@@ -17,7 +17,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.25;
 container.appendChild(renderer.domElement);
 
 const rearCanvas = $('rear-mirror');
@@ -33,7 +33,7 @@ syncMirrorSizes();
 
 const CAR_SPECS = {
   vaz2107: {
-    name: 'ВАЗ-2107', mass: 1135, wheelbase: 2.424, width: 1.62, wheelRadius: 0.281, finalDrive: 3.9,
+    name: 'ВАЗ-2107', mass: 1135, wheelbase: 2.424, width: 1.62, wheelRadius: 0.281, finalDrive: 4.1,
     gears: { 'R': -3.53, 'N': 0, '1': 3.67, '2': 2.10, '3': 1.36, '4': 1.00, '5': 0.82 },
     idleRpm: 900, stallRpm: 380, redlineRpm: 6000, flywheelInertia: 0.26, maxClutchTorque: 215, dragArea: 0.72,
     torqueCurve: [[400, 48], [900, 74], [1500, 88], [2500, 104], [3750, 116], [4800, 106], [5300, 96], [6000, 72]]
@@ -117,10 +117,16 @@ const state = {
   carId: 'vaz2107', x: -2.1, z: 55, yaw: 0, vx: 0, vz: 0, steerAngle: 0,
   gear: 'N', engineRunning: true, stalled: false, rpm: 900, handbrake: true,
   totalMeters: 0, noStallMeters: 0, hitCooldown: 0, steerMode: 'wheel',
-  autoDrive: false, track: 'range', weather: 'clear-day', unit: 'kmh', soundOn: true
+  autoDrive: false, track: 'range', weather: 'clear-day', unit: 'kmh', soundOn: true,
+  shiftTimer: 0
 };
 const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false, clutch: false, brake: false, gas: false };
+
+const CLUTCH_BITE_START = 0.30;
+const CLUTCH_BITE_END = 0.50;
+const CLUTCH_SHIFT_MIN = 0.70;
+const SHIFT_PAUSE = 0.4;
 
 const homeScreenEl = $('home-screen');
 const homeSelectedLabelEl = $('home-selected-label');
@@ -158,7 +164,6 @@ function applyEnvironmentSettings() {
   if (state.engineRunning && state.gear === 'N') state.rpm = spec.idleRpm;
 }
 
-// ПОЕХАЛИ: меню скрывается всегда, звук не обязателен
 on($('btn-launch-game'), 'click', async () => {
   Object.assign(state, { weather: homeDraft.weather, track: homeDraft.track, autoDrive: homeDraft.auto === 'auto', unit: homeDraft.unit });
   applyEnvironmentSettings();
@@ -203,12 +208,16 @@ const gearNodes = Array.from(document.querySelectorAll('.gear-node'));
 let tempHintTimer = 0, tempHintText = '', tempHintWarn = false;
 function showTempHint(text, warn = false) { tempHintText = text; tempHintWarn = warn; tempHintTimer = 2.2; }
 
+// Переключение: при работающем моторе нужно выжатое сцепление, плюс короткая пауза
 function setGear(g) {
-  if (state.engineRunning && g !== state.gear && pedals.clutch < 0.45) {
+  if (g === state.gear) return;
+  if (state.shiftTimer > 0) return;
+  if (state.engineRunning && pedals.clutch < CLUTCH_SHIFT_MIN) {
     showTempHint('Выжми сцепление перед переключением передачи!', true);
     return;
   }
   state.gear = g;
+  state.shiftTimer = SHIFT_PAUSE;
   setText(topGearEl, g);
   gearNodes.forEach((n) => n.classList.toggle('active', n.dataset.gear === g));
 }
@@ -233,10 +242,10 @@ function syncEngineAndBrakeButtons() {
   setClass(btnHandbrakeEl, 'active-orange', state.handbrake);
   setClass(badgeHandbrakeEl, 'hidden', !state.handbrake);
   setClass(btnAutoDriveEl, 'active-blue', state.autoDrive);
-  setText(btnAutoDriveEl, state.autoDrive ? '🤖 АВТО: ВКЛ' : '🤖 АВТО: ВЫКЛ');
+  setText(btnAutoDriveEl, state.autoDrive ? 'АВТО: ВКЛ' : 'АВТО: ВЫКЛ');
   setClass(btnSoundEl, 'active-green', audioOn);
   setClass(btnSoundEl, 'active-orange', !audioOn);
-  setText(btnSoundEl, audioOn ? '🔊 ЗВУК' : '🔇 ТИХО');
+  setText(btnSoundEl, audioOn ? 'ЗВУК' : 'ТИХО');
 }
 syncEngineAndBrakeButtons();
 
@@ -244,7 +253,7 @@ on(btnStartEl, 'pointerdown', async (e) => {
   e.preventDefault(); await safeAudioInit();
   const spec = CAR_SPECS.vaz2107;
   if (state.engineRunning) { state.engineRunning = false; state.rpm = 0; }
-  else if (state.gear === 'N' || pedals.clutch > 0.55) { state.engineRunning = true; state.stalled = false; state.rpm = spec.idleRpm + 80; }
+  else if (state.gear === 'N' || pedals.clutch > CLUTCH_SHIFT_MIN) { state.engineRunning = true; state.stalled = false; state.rpm = spec.idleRpm + 80; }
   else showTempHint('Для запуска выжми сцепление или поставь N', true);
   syncEngineAndBrakeButtons();
 });
@@ -258,7 +267,7 @@ on(btnSoundEl, 'pointerdown', async (e) => {
 on(btnResetEl, 'pointerdown', (e) => {
   e.preventDefault();
   const spec = CAR_SPECS.vaz2107;
-  Object.assign(state, { x: -2.1, z: 55, yaw: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false, rpm: spec.idleRpm, handbrake: true, gear: 'N' });
+  Object.assign(state, { x: -2.1, z: 55, yaw: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false, rpm: spec.idleRpm, handbrake: true, gear: 'N', shiftTimer: 0 });
   setGear('N');
   syncEngineAndBrakeButtons();
 });
@@ -267,7 +276,7 @@ function applySteerMode() {
   const isWheel = state.steerMode === 'wheel';
   if (steerButtonsWrap) steerButtonsWrap.style.display = isWheel ? 'none' : 'flex';
   if (wheelOverlay) wheelOverlay.classList.toggle('visible', isWheel);
-  setText(btnSteerModeEl, isWheel ? '🛞 РУЛЬ' : '⚙ КНОПКИ');
+  setText(btnSteerModeEl, isWheel ? 'РУЛЬ' : 'КНОПКИ');
 }
 applySteerMode();
 
@@ -306,6 +315,7 @@ on(wheelOverlay, 'pointerup', (e) => { if (e.pointerId === wheelPtr) wheelPtr = 
 function stepPhysics(dt) {
   const spec = CAR_SPECS.vaz2107;
   state.hitCooldown = Math.max(0, state.hitCooldown - dt);
+  state.shiftTimer = Math.max(0, state.shiftTimer - dt);
   tempHintTimer = Math.max(0, tempHintTimer - dt);
 
   if (state.autoDrive) {
@@ -324,10 +334,17 @@ function stepPhysics(dt) {
   cabinWheelPivot.rotation.z = wheelVisualRot;
   if (wheelOverlay) wheelOverlay.style.transform = `rotate(${-THREE.MathUtils.radToDeg(wheelVisualRot)}deg)`;
 
+  // Сцепление: полное включение ниже 30% хода, полное выключение выше 50%
   const clutchPos = pedals.clutch;
   let engagement = 0;
-  if (clutchPos <= 0.25) engagement = 1;
-  else if (clutchPos < 0.70) { const t = (0.70 - clutchPos) / 0.45; engagement = t * t * (3 - 2 * t); }
+  if (clutchPos <= CLUTCH_BITE_START) engagement = 1;
+  else if (clutchPos < CLUTCH_BITE_END) {
+    const t = (CLUTCH_BITE_END - clutchPos) / (CLUTCH_BITE_END - CLUTCH_BITE_START);
+    engagement = t * t * (3 - 2 * t);
+  }
+  // Во время паузы переключения передача не подключена
+  const shifting = state.shiftTimer > 0;
+  const effEngagement = shifting ? 0 : engagement;
 
   const totalRatio = (spec.gears[state.gear] || 0) * spec.finalDrive;
   const fwdX = -Math.sin(state.yaw), fwdZ = -Math.cos(state.yaw);
@@ -341,7 +358,7 @@ function stepPhysics(dt) {
   let wheelDriveTorque = 0;
   if (!state.engineRunning) {
     state.rpm = Math.max(0, state.rpm - 2400 * dt);
-  } else if (totalRatio === 0 || engagement < 0.02) {
+  } else if (totalRatio === 0 || effEngagement < 0.02) {
     const targetFreeRpm = spec.idleRpm + throttle * (spec.redlineRpm - spec.idleRpm);
     state.rpm += (targetFreeRpm - state.rpm) * Math.min(1, 9.5 * dt);
   } else {
@@ -355,8 +372,8 @@ function stepPhysics(dt) {
       const effGas = Math.min(1, Math.max(throttle, idleDeficit * 0.48));
       let engineTorque = maxTorque * effGas * (curRpm > spec.redlineRpm ? 0 : 1);
       engineTorque -= (curRpm / spec.redlineRpm) * 28 * (1 - effGas * 0.7);
-      const cap = spec.maxClutchTorque * engagement;
-      const clutchTorque = THREE.MathUtils.clamp((engineOmega - transOmega) * 16.0 * engagement, -cap, cap);
+      const cap = spec.maxClutchTorque * effEngagement;
+      const clutchTorque = THREE.MathUtils.clamp((engineOmega - transOmega) * 16.0 * effEngagement, -cap, cap);
       engineOmega = Math.max(0, engineOmega + ((engineTorque - clutchTorque) / spec.flywheelInertia) * subDt);
       wheelDriveTorque += (clutchTorque * totalRatio * 0.91) / subSteps;
     }
@@ -408,8 +425,9 @@ function stepPhysics(dt) {
 
   car.position.set(state.x, 0, state.z);
   car.rotation.y = state.yaw;
-  cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, 1.02, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
-  cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, 0.95, state.z - 0.30 * nRightZ + nFwdZ * 24);
+  // Камера выше: глаза водителя примерно на 1.12 м
+  cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, 1.12, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
+  cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, 1.02, state.z - 0.30 * nRightZ + nFwdZ * 24);
 
   rearCam.position.set(state.x, 1.32, state.z);
   rearCam.lookAt(state.x - nFwdX * 30, 1.05, state.z - nFwdZ * 30);

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-// Звук мотора. Работает без сэмплов: синтез, отдельно от game.js.
 const engineAudio = {
   ctx: null,
   enabled: true,
@@ -9,10 +8,7 @@ const engineAudio = {
   pulseGain: null,
   noiseFilter: null,
   lowFilter: null,
-  noiseAmp: null,
-  noiseSrc: null,
-  vibOsc: null,
-  vibGain: null,
+  noiseGain: null,
   smoothRpm: 900
 };
 
@@ -32,22 +28,14 @@ export async function initEngineAudio() {
   const masterGain = ctx.createGain();
   masterGain.gain.value = 0.0001;
 
-  // Низкий гул (основной тон мотора)
+  // Ровный низкий тон мотора, без модуляции
   const pulseOsc = ctx.createOscillator();
   pulseOsc.type = 'sawtooth';
-  pulseOsc.frequency.value = 28;
+  pulseOsc.frequency.value = 40;
   const pulseGain = ctx.createGain();
-  pulseGain.gain.value = 0.3;
+  pulseGain.gain.value = 0.12;
 
-  // Вибрация холостого хода (прерывистость четырёх цилиндров)
-  const vibOsc = ctx.createOscillator();
-  vibOsc.type = 'sine';
-  vibOsc.frequency.value = 9;
-  const vibGain = ctx.createGain();
-  vibGain.gain.value = 0.15;
-  vibOsc.connect(vibGain);
-
-  // Шум выхлопа
+  // Шум выхлопа, мягко отфильтрованный
   const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const ch = buf.getChannelData(0);
   for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
@@ -57,67 +45,52 @@ export async function initEngineAudio() {
 
   const noiseFilter = ctx.createBiquadFilter();
   noiseFilter.type = 'bandpass';
-  noiseFilter.frequency.value = 120;
-  noiseFilter.Q.value = 1.1;
+  noiseFilter.frequency.value = 110;
+  noiseFilter.Q.value = 0.9;
 
   const lowFilter = ctx.createBiquadFilter();
   lowFilter.type = 'lowpass';
-  lowFilter.frequency.value = 230;
+  lowFilter.frequency.value = 260;
 
-  const noiseAmp = ctx.createGain();
-  noiseAmp.gain.value = 0.6;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = 0.08;
 
-  // Соединения
   pulseOsc.connect(pulseGain);
   pulseGain.connect(masterGain);
-  vibGain.connect(noiseAmp.gain);
   noiseSrc.connect(noiseFilter);
   noiseFilter.connect(lowFilter);
-  lowFilter.connect(noiseAmp);
-  noiseAmp.connect(masterGain);
+  lowFilter.connect(noiseGain);
+  noiseGain.connect(masterGain);
   masterGain.connect(ctx.destination);
 
   pulseOsc.start();
-  vibOsc.start();
   noiseSrc.start();
 
   Object.assign(engineAudio, {
-    ctx, masterGain, pulseOsc, pulseGain, noiseFilter, lowFilter, noiseAmp, noiseSrc, vibOsc, vibGain
+    ctx, masterGain, pulseOsc, pulseGain, noiseFilter, lowFilter, noiseGain
   });
 }
 
-// Вызывать каждый кадр из stepPhysics.
-// rpm: текущие обороты, gas: 0..1 (газ), running: мотор работает
+// Вызывать каждый кадр. rpm — обороты, gas — газ 0..1, running — мотор работает
 export function updateEngineAudio(rpm, gas, running, redline = 6000) {
   const a = engineAudio;
   if (!a.ctx || !a.masterGain) return;
   const now = a.ctx.currentTime;
 
   if (!a.enabled || !running || rpm <= 60) {
-    a.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
+    a.masterGain.gain.setTargetAtTime(0.0001, now, 0.1);
     return;
   }
 
-  // Плавные обороты для звука, чтобы не было скачков
-  a.smoothRpm += (rpm - a.smoothRpm) * 0.15;
-  const ratio = THREE.MathUtils.clamp(a.smoothRpm / redline, 0, 1.1);
+  a.smoothRpm += (rpm - a.smoothRpm) * 0.1;
+  const ratio = THREE.MathUtils.clamp(a.smoothRpm / redline, 0, 1);
 
-  // Основной тон растёт с оборотами
-  a.pulseOsc.frequency.setTargetAtTime(THREE.MathUtils.clamp(a.smoothRpm / 30, 25, 220), now, 0.05);
-  a.pulseGain.gain.setTargetAtTime(0.25 + gas * 0.2, now, 0.05);
+  a.pulseOsc.frequency.setTargetAtTime(THREE.MathUtils.clamp(a.smoothRpm / 25, 30, 160), now, 0.12);
+  a.noiseFilter.frequency.setTargetAtTime(100 + ratio * 180 + gas * 80, now, 0.12);
+  a.lowFilter.frequency.setTargetAtTime(220 + ratio * 160 + gas * 120, now, 0.12);
 
-  // Вибрация холостого хода сильнее на низких оборотах
-  const idleFactor = THREE.MathUtils.clamp(1 - ratio * 3, 0, 1);
-  a.vibOsc.frequency.setTargetAtTime(6 + ratio * 14, now, 0.05);
-  a.vibGain.gain.setTargetAtTime(0.1 + idleFactor * 0.3, now, 0.05);
-
-  // Выхлоп: открывается при газе
-  a.noiseFilter.frequency.setTargetAtTime(90 + ratio * 260 + gas * 120, now, 0.04);
-  a.lowFilter.frequency.setTargetAtTime(160 + ratio * 260 + gas * 200, now, 0.05);
-
-  // Громкость растёт с оборотами и газом, при сбросе газа быстро падает
-  const vol = 0.35 + ratio * 0.25 + gas * 0.25;
-  a.masterGain.gain.setTargetAtTime(vol, now, gas > 0.05 ? 0.04 : 0.1);
+  const vol = 0.18 + ratio * 0.12 + gas * 0.1;
+  a.masterGain.gain.setTargetAtTime(vol, now, gas > 0.05 ? 0.08 : 0.15);
 }
 
 export function setEngineSoundEnabled(on) {

@@ -3,125 +3,133 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ВАЗ Симулятор — главное меню</title>
+<title>ВАЗ Симулятор</title>
 <style>
-  :root{
-    --gold:#facc15; --gold-dim:#a16207;
-    --panel:#16202e; --panel2:#1e2b3d;
-    --text:#e5e7eb; --muted:#9ca3af; --radius:14px;
-  }
+  :root{ --accent:#c9a54a; --accent-dim:#7a6430; --bg:#0c1320; --panel:#151f2e; --panel2:#1c2839; --text:#d7dde6; --muted:#7d8898; }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
-  body{
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
-    background:linear-gradient(180deg,#0d1524 0%,#0a0f1c 55%,#070b14 100%);
-    color:var(--text);overflow:hidden;user-select:none;
-  }
-  #app{height:100dvh;display:flex;flex-direction:column;max-width:1100px;margin:0 auto;
-    padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));gap:8px}
-  .topbar{display:flex;align-items:center;gap:8px;min-height:48px}
-  .game-title{font-size:clamp(20px,4.5vw,34px);font-weight:900;color:var(--gold);
-    text-transform:uppercase;margin-right:auto;white-space:nowrap}
-  .chip{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;
-    background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid rgba(255,255,255,.08);
-    border-radius:12px;font-size:15px;font-weight:700;white-space:nowrap}
-  .chip .ico{color:var(--gold)}
-  .icon-btn{width:48px;height:48px;flex:0 0 48px;display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid rgba(255,255,255,.08);
-    border-radius:12px;font-size:21px;cursor:pointer}
-  @media (max-width:560px){ .chip.hide-sm{display:none} }
-
-  .stage{position:relative;flex:1 1 auto;min-height:180px;border-radius:18px;overflow:hidden;touch-action:none}
-  #car-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-  .stage-error{position:absolute;inset:0;z-index:2;display:none;align-items:center;justify-content:center;
-    text-align:center;color:var(--muted);font-size:14px;padding:20px}
-
-  .menu-panel{background:linear-gradient(180deg,rgba(22,32,46,.92),rgba(13,20,34,.96));
-    border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:10px 12px 12px;overflow-y:auto;max-height:52dvh}
-  .selected-label{font-size:14px;font-weight:700;color:var(--gold);padding:2px 2px 10px}
-  .group{margin-bottom:10px}
-  .group-row{display:flex;align-items:flex-start;gap:10px}
-  .group-name{flex:0 0 86px;padding-top:14px;font-size:12px;font-weight:800;text-transform:uppercase;color:var(--muted)}
-  .group-grid{display:flex;gap:8px;flex:1;flex-wrap:wrap}
-  .group-grid.wide .pick-btn{flex:1 1 30%}
-
-  .pick-btn{min-width:48px;min-height:56px;flex:1 1 0;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:3px;padding:8px 6px;
-    background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid rgba(255,255,255,.07);
-    border-radius:var(--radius);color:var(--text);font-family:inherit;font-size:14px;font-weight:700;
-    text-align:center;cursor:pointer}
-  .pick-btn .ico{font-size:21px;line-height:1;color:var(--gold)}
-  .pick-btn:active{transform:scale(.96)}
-  .pick-btn.selected{background:linear-gradient(180deg,#713f12,#422006);border-color:var(--gold);color:#fff}
-
-  #btn-launch-game{width:100%;min-height:60px;margin-top:6px;border:none;border-radius:16px;
-    background:linear-gradient(180deg,#fde047,#facc15 60%,#eab308);color:#231a00;
-    font-family:inherit;font-size:22px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;user-select:none}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));gap:10px;max-width:900px;margin:0 auto}
+  .screen.hidden{display:none}
+  .topbar{display:flex;align-items:center;gap:10px;min-height:44px}
+  .title{font-size:20px;font-weight:700;color:var(--accent);letter-spacing:.04em;margin-right:auto}
+  .icon-btn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:12px;font-size:19px;color:var(--text);cursor:pointer}
+  .stage{position:relative;flex:1 1 auto;min-height:160px;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1b2636,#0c1320 70%)}
+  #car-canvas,#garage-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .stage-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;padding:20px}
+  .panel{background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:10px 12px;overflow-y:auto;max-height:50dvh}
+  .selected-label{font-size:13px;color:var(--accent);padding:2px 2px 8px}
+  .group{margin-bottom:8px}
+  .group-row{display:flex;align-items:center;gap:8px}
+  .group-name{flex:0 0 74px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.05em}
+  .group-grid{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+  .pick-btn{flex:1 1 0;min-height:44px;padding:6px 8px;background:var(--panel2);border:1px solid rgba(255,255,255,.05);border-radius:12px;color:var(--text);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .pick-btn.selected{border-color:var(--accent);color:#f1e3b5;background:#2a2516}
+  .btn{width:100%;min-height:52px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:16px;font-weight:600;cursor:pointer}
+  .btn.primary{background:linear-gradient(180deg,#b8943f,#8c6f2b);border-color:transparent;color:#17120a;font-weight:800;letter-spacing:.06em;min-height:58px;font-size:18px}
+  .row2{display:flex;gap:8px}
+  .row2 .btn{flex:1}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(20,28,40,.95);border:1px solid var(--accent-dim);color:var(--text);padding:8px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+  .toast.show{opacity:1}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .list .btn{text-align:left;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+  .tag{font-size:12px;color:var(--muted)}
+  .tag.ok{color:var(--accent)}
 </style>
 </head>
 <body>
-<div id="app">
+
+<!-- ГЛАВНЫЙ ЭКРАН -->
+<div class="screen" id="home-screen">
   <header class="topbar">
-    <div class="game-title">ВАЗ&nbsp;Симулятор</div>
-    <div class="chip"><span class="ico">🪙</span><span>810</span></div>
-    <div class="chip hide-sm"><span class="ico">🪪</span><span>Права B</span></div>
-    <button class="icon-btn" type="button" aria-label="Трофеи">🏆</button>
+    <div class="title">ВАЗ СИМУЛЯТОР</div>
     <button class="icon-btn" type="button" aria-label="Настройки">⚙️</button>
   </header>
 
   <section class="stage" id="car-stage">
     <canvas id="car-canvas"></canvas>
-    <div class="stage-error" id="car-stage-error">Не удалось загрузить модель (./assets/vaz2107.glb)</div>
+    <div class="stage-error" id="car-stage-error">Не удалось загрузить модель ./assets/vaz2107.glb</div>
   </section>
 
-  <main class="menu-panel">
-    <div class="selected-label" id="home-selected-label">Выбрано: ВАЗ-2107 · Автодром</div>
+  <main class="panel">
+    <div class="selected-label" id="home-selected-label">Выбрано: ВАЗ-2107 · Полигон</div>
 
     <div class="group"><div class="group-row">
       <div class="group-name">Машина</div>
       <div class="group-grid" id="home-car-grid">
-        <button type="button" class="pick-btn selected" data-car="vaz2107"><span class="ico">🚗</span>ВАЗ-2107</button>
-        <button type="button" class="pick-btn" data-car="vaz2114"><span class="ico">🚙</span>ВАЗ-2114</button>
+        <button type="button" class="pick-btn selected" data-car="vaz2107">ВАЗ-2107</button>
+        <button type="button" class="pick-btn" data-car="vaz2114">ВАЗ-2114</button>
       </div>
     </div></div>
 
     <div class="group"><div class="group-row">
       <div class="group-name">Трасса</div>
-      <div class="group-grid wide" id="home-track-grid">
-        <button type="button" class="pick-btn selected" data-track="range"><span class="ico">🏁</span>Автодром</button>
-        <button type="button" class="pick-btn" data-track="highway"><span class="ico">🛣️</span>Трасса</button>
-        <button type="button" class="pick-btn" data-track="country"><span class="ico">🌳</span>Сельская дорога</button>
+      <div class="group-grid" id="home-track-grid">
+        <button type="button" class="pick-btn selected" data-track="range">Полигон</button>
+        <button type="button" class="pick-btn" data-track="highway">Трасса</button>
+        <button type="button" class="pick-btn" data-track="country">Сельская</button>
       </div>
     </div></div>
 
     <div class="group"><div class="group-row">
       <div class="group-name">Погода</div>
-      <div class="group-grid wide" id="home-weather-grid">
-        <button type="button" class="pick-btn selected" data-weather="clear-day"><span class="ico">☀️</span>Ясно / День</button>
-        <button type="button" class="pick-btn" data-weather="fog"><span class="ico">🌫️</span>Туман</button>
-        <button type="button" class="pick-btn" data-weather="night"><span class="ico">🌙</span>Ночь</button>
+      <div class="group-grid" id="home-weather-grid">
+        <button type="button" class="pick-btn selected" data-weather="clear-day">День</button>
+        <button type="button" class="pick-btn" data-weather="fog">Туман</button>
+        <button type="button" class="pick-btn" data-weather="night">Ночь</button>
       </div>
     </div></div>
 
     <div class="group"><div class="group-row">
       <div class="group-name">Режим</div>
       <div class="group-grid" id="home-auto-grid">
-        <button type="button" class="pick-btn selected" data-auto="manual"><span class="ico">🎮</span>Ручное</button>
-        <button type="button" class="pick-btn" data-auto="auto"><span class="ico">🛤️</span>Автополоса</button>
+        <button type="button" class="pick-btn selected" data-auto="manual">Ручное</button>
+        <button type="button" class="pick-btn" data-auto="auto">Автополоса</button>
       </div>
     </div></div>
 
     <div class="group"><div class="group-row">
       <div class="group-name">Единицы</div>
       <div class="group-grid" id="home-unit-grid">
-        <button type="button" class="pick-btn selected" data-unit="kmh"><span class="ico">⏱️</span>км/ч</button>
-        <button type="button" class="pick-btn" data-unit="mph"><span class="ico">🧭</span>mph</button>
+        <button type="button" class="pick-btn selected" data-unit="kmh">км/ч</button>
+        <button type="button" class="pick-btn" data-unit="mph">mph</button>
       </div>
     </div></div>
-
-    <button type="button" id="btn-launch-game">▶&nbsp; ПОЕХАЛИ</button>
   </main>
+
+  <div class="row2">
+    <button class="btn" type="button" id="btn-garage">Гараж</button>
+    <button class="btn" type="button" id="btn-maps">Карты</button>
+  </div>
+  <button type="button" class="btn primary" id="btn-launch-game">ПОЕХАЛИ</button>
 </div>
+
+<!-- КАРТЫ -->
+<div class="screen hidden" id="maps-screen">
+  <header class="topbar">
+    <button class="icon-btn" type="button" data-back="home-screen" aria-label="Назад">←</button>
+    <div class="title">Карты</div>
+  </header>
+  <div class="list">
+    <button class="btn" type="button" data-map="range">Полигон <span class="tag ok">готово</span></button>
+    <button class="btn" type="button" data-map="city">Город <span class="tag">Скоро</span></button>
+    <button class="btn" type="button" data-map="highway">Загородное шоссе с гаражами <span class="tag">Скоро</span></button>
+  </div>
+</div>
+
+<!-- ГАРАЖ -->
+<div class="screen hidden" id="garage-screen">
+  <header class="topbar">
+    <button class="icon-btn" type="button" data-back="home-screen" aria-label="Назад">←</button>
+    <div class="title">Гараж</div>
+  </header>
+  <section class="stage" style="flex:1 1 auto">
+    <canvas id="garage-canvas"></canvas>
+  </section>
+  <div class="tag" style="text-align:center">ВАЗ-2107 · вращайте пальцем</div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script type="importmap">
 { "imports": {
@@ -134,53 +142,86 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// Подсветка выбранного (только визуал; сохранение делает game.js)
-document.querySelectorAll('#home-car-grid,#home-track-grid,#home-weather-grid,#home-auto-grid,#home-unit-grid')
-  .forEach((grid) => grid.addEventListener('click', (e) => {
+const $ = (id) => document.getElementById(id);
+const toastEl = $('toast');
+function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(()=>toastEl.classList.remove('show'), 1400); }
+
+// Экраны
+function showScreen(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.back)));
+$('btn-garage').addEventListener('click', () => { showScreen('garage-screen'); resizeGarage(); });
+$('btn-maps').addEventListener('click', () => showScreen('maps-screen'));
+document.querySelectorAll('[data-map]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.map !== 'range') { toast('Скоро'); return; }
+  // Полигон: выбираем трассу range и возвращаемся на главный экран
+  const btn = document.querySelector('#home-track-grid [data-track="range"]');
+  if (btn) btn.click();
+  showScreen('home-screen');
+}));
+document.querySelector('.topbar .icon-btn[aria-label="Настройки"]').addEventListener('click', () => toast('Скоро'));
+
+// Выбор опций: подсветка и подпись (сохранение делает game.js по data-атрибутам)
+const trackNames = { range: 'Полигон', highway: 'Трасса', country: 'Сельская' };
+const weatherNames = { 'clear-day': 'День', fog: 'Туман', night: 'Ночь' };
+function refreshLabel(){
+  const t = document.querySelector('#home-track-grid .selected')?.dataset.track;
+  const w = document.querySelector('#home-weather-grid .selected')?.dataset.weather;
+  $('home-selected-label').textContent = `Выбрано: ВАЗ-2107 · ${trackNames[t] || ''} · ${weatherNames[w] || ''}`;
+}
+['home-car-grid','home-track-grid','home-weather-grid','home-auto-grid','home-unit-grid'].forEach(id => {
+  const grid = $(id);
+  grid.addEventListener('click', (e) => {
     const btn = e.target.closest('.pick-btn');
     if (!btn) return;
-    grid.querySelectorAll('.pick-btn').forEach((b) => b.classList.toggle('selected', b === btn));
-  }));
-
-// Превью 2107
-const canvas = document.getElementById('car-canvas');
-const stage = document.getElementById('car-stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-camera.position.set(5.2, 2.1, 5.2);
-camera.lookAt(0, 0.55, 0);
-scene.add(new THREE.HemisphereLight(0xdfeaff, 0x1a2233, 1.15));
-const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(4, 6, 3); scene.add(key);
-const carGroup = new THREE.Group(); scene.add(carGroup);
-new GLTFLoader().load('./assets/vaz2107.glb', (gltf) => {
-  const model = gltf.scene;
-  const box = new THREE.Box3().setFromObject(model);
-  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
-  const k = 4.1 / (Math.max(size.x, size.z) || 1);
-  model.scale.setScalar(k);
-  model.position.set(-center.x * k, -box.min.y * k, -center.z * k);
-  carGroup.add(model);
-}, undefined, () => { document.getElementById('car-stage-error').style.display = 'flex'; });
-
-let dragging = false, lastX = 0;
-stage.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; stage.setPointerCapture(e.pointerId); });
-stage.addEventListener('pointermove', (e) => { if (dragging) { carGroup.rotation.y += (e.clientX - lastX) * 0.012; lastX = e.clientX; } });
-stage.addEventListener('pointerup', () => { dragging = false; });
-stage.addEventListener('pointercancel', () => { dragging = false; });
-
-function resize() {
-  const w = stage.clientWidth, h = stage.clientHeight;
-  if (!w || !h) return;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
-}
-new ResizeObserver(resize).observe(stage); resize();
-renderer.setAnimationLoop(() => {
-  if (!dragging) carGroup.rotation.y += 0.002;
-  renderer.render(scene, camera);
+    if (id === 'home-car-grid' && btn.dataset.car !== 'vaz2107') { toast('Скоро'); return; }
+    grid.querySelectorAll('.pick-btn').forEach(b => b.classList.toggle('selected', b === btn));
+    refreshLabel();
+  });
 });
+
+// Превью машины (главный экран и гараж)
+function makeViewer(canvasId, stageEl, errEl){
+  const canvas = $(canvasId);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  camera.position.set(5.2, 2.1, 5.2); camera.lookAt(0, 0.55, 0);
+  scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x1a2233, 1.1));
+  const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(4, 6, 3); scene.add(key);
+  const group = new THREE.Group(); scene.add(group);
+  new GLTFLoader().load('./assets/vaz2107.glb', (gltf) => {
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+    const k = 4.1 / (Math.max(size.x, size.z) || 1);
+    model.scale.setScalar(k);
+    model.position.set(-center.x * k, -box.min.y * k, -center.z * k);
+    group.add(model);
+  }, undefined, () => { if (errEl) errEl.style.display = 'flex'; });
+  let dragging = false, lastX = 0;
+  stageEl.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; stageEl.setPointerCapture(e.pointerId); });
+  stageEl.addEventListener('pointermove', (e) => { if (dragging) { group.rotation.y += (e.clientX - lastX) * 0.012; lastX = e.clientX; } });
+  const end = () => { dragging = false; };
+  stageEl.addEventListener('pointerup', end); stageEl.addEventListener('pointercancel', end);
+  function resize(){
+    const w = stageEl.clientWidth, h = stageEl.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  return { resize, render(){ if (!dragging) group.rotation.y += 0.002; renderer.render(scene, camera); } };
+}
+const homeView = makeViewer('car-canvas', $('car-stage'), $('car-stage-error'));
+const garageView = makeViewer('garage-canvas', document.querySelector('#garage-screen .stage'), null);
+new ResizeObserver(() => homeView.resize()).observe($('car-stage'));
+function resizeGarage(){ garageView.resize(); }
+homeView.resize();
+renderer_loop();
+function renderer_loop(){
+  homeView.render();
+  if (!$('garage-screen').classList.contains('hidden')) garageView.render();
+  requestAnimationFrame(renderer_loop);
+}
 </script>
 </body>
 </html>

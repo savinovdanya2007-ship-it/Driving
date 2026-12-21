@@ -50,30 +50,48 @@
   #left-mirror{top:40%;left:10px;width:min(24vw,160px);height:min(12vw,76px)}
   .hud{position:absolute;inset:0;pointer-events:none}
   .hud > *{pointer-events:auto}
-  .hbtn{height:44px;min-width:52px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
-    background:rgba(20,28,40,.85);color:var(--text);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}
-  .hbtn.active-green{background:#14532d;border-color:var(--green);color:#bbf7d0}
-  .hbtn.active-orange{background:#7c2d12;border-color:#f97316;color:#fed7aa}
-  .hbtn.active-blue{background:#1e3a8a;border-color:#3b82f6}
+
+  /* Кнопки в стиле референса: тёмные скруглённые, без эмодзи */
+  .hbtn{height:48px;min-width:56px;padding:0 12px;border-radius:12px;
+    border:1px solid rgba(148,163,184,.25);background:linear-gradient(180deg,#263246,#161f2e);
+    color:#e2e8f0;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .hbtn.active-green{border-color:var(--green);color:#86efac;background:linear-gradient(180deg,#14532d,#0f3d20)}
+  .hbtn.active-orange{border-color:#f97316;color:#fdba74;background:linear-gradient(180deg,#7c2d12,#5a200c)}
+  .hbtn.active-blue{border-color:#3b82f6;background:#1e3a8a}
   .hbtn.pressed{transform:scale(.95)}
 
-  .hud-left{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:52%}
+  /* CSS-иконки */
+  .ico-cam{width:22px;height:16px;border:2px solid currentColor;border-radius:4px;position:relative}
+  .ico-cam::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;border:2px solid currentColor;border-radius:50%;transform:translate(-50%,-50%)}
+  .ico-pause{width:16px;height:16px;position:relative}
+  .ico-pause::before,.ico-pause::after{content:"";position:absolute;top:0;width:5px;height:16px;background:currentColor;border-radius:1px}
+  .ico-pause::before{left:1px}
+  .ico-pause::after{right:1px}
+  .ico-wheel{width:20px;height:20px;border:3px solid currentColor;border-radius:50%;position:relative}
+  .ico-wheel::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;background:currentColor;border-radius:50%;transform:translate(-50%,-50%)}
+  .ico-dots{display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:-7px 0 0 currentColor,7px 0 0 currentColor}
+  .ico-home{width:18px;height:16px;position:relative;border:2px solid currentColor;border-top:none;border-radius:0 0 3px 3px;margin-top:6px}
+  .ico-home::before{content:"";position:absolute;left:-4px;top:-9px;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:9px solid currentColor}
+
+  .hud-left{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:60%}
   .hud-right{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;gap:6px}
   .menu-extra{position:absolute;top:calc(110px + env(safe-area-inset-top));left:10px;background:rgba(10,15,28,.96);
     border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;display:none;flex-direction:column;gap:6px;z-index:5}
   .menu-extra.open{display:flex}
 
-  .info-row{position:absolute;top:calc(64px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;font-size:13px;flex-wrap:wrap;max-width:52%}
+  .info-row{position:absolute;top:calc(70px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;font-size:12px;flex-wrap:wrap;max-width:60%}
   .info-chip{background:rgba(10,15,28,.8);padding:6px 10px;border-radius:10px;white-space:nowrap}
   .stats{position:absolute;left:10px;top:calc(110px + env(safe-area-inset-top));display:none}
-  .badge{position:absolute;top:calc(64px + env(safe-area-inset-top));right:10px;background:#b45309;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800}
+  .badge{position:absolute;top:calc(110px + env(safe-area-inset-top));right:10px;background:#b45309;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800}
   .badge.hidden{display:none}
 
-  /* Блок скорости: опущен ниже ряда кнопок, не наезжает на РУЛЬ */
-  .speed-box{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);
-    background:rgba(10,15,28,.85);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:8px 14px;min-width:200px}
-  .speed-row{display:flex;align-items:baseline;gap:10px}
-  .hud-gear{font-size:30px;font-weight:900;color:#38bdf8;line-height:1}
+  /* Блок скорости: квадрат передачи по центру, как в референсе */
+  .speed-box{position:absolute;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);
+    background:rgba(20,26,38,.9);border:1px solid rgba(148,163,184,.25);border-radius:14px;padding:8px 14px;min-width:200px}
+  .speed-row{display:flex;align-items:center;gap:12px}
+  .hud-gear{min-width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:2px solid #38bdf8;border-radius:8px;
+    font-size:26px;font-weight:900;color:#38bdf8;line-height:1}
   .hud-speed{font-size:30px;font-weight:900;line-height:1}
   .hud-unit{font-size:13px;color:var(--muted)}
   .rpm-bar{height:6px;margin-top:8px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden}
@@ -85,6 +103,7 @@
   #hit-border{position:absolute;inset:0;border:6px solid rgba(239,68,68,0);pointer-events:none}
   #hit-border.active{border-color:rgba(239,68,68,.7)}
 
+  /* Педали */
   .pedal{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));width:76px;height:190px;
     display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:800}
   #pedal-clutch{left:10px;color:var(--gold)}
@@ -96,14 +115,23 @@
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
-  .shifter{position:absolute;right:190px;bottom:calc(10px + env(safe-area-inset-bottom));width:150px;height:200px;
-    background:rgba(10,15,28,.85);border-radius:16px;border:1px solid rgba(255,255,255,.1);touch-action:none}
-  .gear-node{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:10px;background:rgba(255,255,255,.1);
-    display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
-  .gear-node.active{background:var(--gold);color:#000}
+  /* H-коробка на 5 передач + R, N в центре */
+  .shifter{position:absolute;right:120px;bottom:calc(10px + env(safe-area-inset-bottom));width:130px;height:170px;
+    background:rgba(10,15,28,.88);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
+  .gear-node{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#cbd5e1}
+  .gear-node[data-gear="1"]{left:25%;top:24%}
+  .gear-node[data-gear="3"]{left:50%;top:24%}
+  .gear-node[data-gear="5"]{left:75%;top:24%}
+  .gear-node[data-gear="N"]{left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;background:#1e293b;border:2px solid #38bdf8;color:#38bdf8}
+  .gear-node[data-gear="2"]{left:25%;top:76%}
+  .gear-node[data-gear="4"]{left:50%;top:76%}
+  .gear-node[data-gear="R"]{left:75%;top:76%;color:#f87171}
+  .gear-node.active{background:var(--gold);color:#000;border-color:var(--gold)}
+  .gear-node[data-gear="N"].active{background:#38bdf8;color:#000;border-color:#38bdf8}
 
   .steer-buttons{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px}
-  .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(20,28,40,.8);color:var(--text);font-size:22px;font-family:inherit}
+  .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(148,163,184,.25);background:linear-gradient(180deg,#263246,#161f2e);color:#e2e8f0;font-size:20px;font-family:inherit}
   .steer-btn.pressed{background:rgba(250,204,21,.4)}
   #wheel-overlay{position:absolute;left:50%;bottom:20px;width:180px;height:180px;margin-left:-90px;border-radius:50%;display:none}
   #wheel-overlay.visible{display:block}
@@ -212,20 +240,20 @@
 
   <div class="hud">
     <div class="hud-left">
-      <button class="hbtn" type="button" id="btn-home">🏠 МЕНЮ</button>
-      <button class="hbtn" type="button" id="btn-more">⋯</button>
-      <button class="hbtn" type="button" id="btn-camera">📷</button>
-      <button class="hbtn" type="button" id="btn-pause">⏸</button>
-      <button class="hbtn" type="button" id="btn-steer-mode">🛞 РУЛЬ</button>
+      <button class="hbtn" type="button" id="btn-home"><span class="ico-home"></span>МЕНЮ</button>
+      <button class="hbtn" type="button" id="btn-more" aria-label="Ещё"><span class="ico-dots"></span></button>
+      <button class="hbtn" type="button" id="btn-camera" aria-label="Камера"><span class="ico-cam"></span></button>
+      <button class="hbtn" type="button" id="btn-pause" aria-label="Пауза"><span class="ico-pause"></span></button>
+      <button class="hbtn" type="button" id="btn-steer-mode"><span class="ico-wheel"></span>РУЛЬ</button>
     </div>
     <div class="menu-extra" id="menu-extra">
-      <button class="hbtn" type="button" id="menu-auto">🤖 АВТО: ВЫКЛ</button>
-      <button class="hbtn" type="button" id="menu-sound">🔊 ЗВУК</button>
-      <button class="hbtn" type="button" id="menu-reset">↺ СБРОС</button>
+      <button class="hbtn" type="button" id="menu-auto">АВТО: ВЫКЛ</button>
+      <button class="hbtn" type="button" id="menu-sound">ЗВУК</button>
+      <button class="hbtn" type="button" id="menu-reset">СБРОС</button>
     </div>
 
     <div class="hud-right">
-      <button class="hbtn" type="button" id="btn-start">🔑 START</button>
+      <button class="hbtn" type="button" id="btn-start">START</button>
       <button class="hbtn" type="button" id="btn-handbrake">(P)</button>
     </div>
 
@@ -262,13 +290,13 @@
     </div>
 
     <div class="shifter" id="h-shifter">
-      <div class="gear-node" data-gear="1" style="left:30px;top:40px">1</div>
-      <div class="gear-node" data-gear="3" style="left:75px;top:40px">3</div>
-      <div class="gear-node" data-gear="5" style="left:120px;top:40px">5</div>
-      <div class="gear-node" data-gear="N" style="left:75px;top:100px">N</div>
-      <div class="gear-node" data-gear="2" style="left:30px;top:160px">2</div>
-      <div class="gear-node" data-gear="4" style="left:75px;top:160px">4</div>
-      <div class="gear-node" data-gear="R" style="left:120px;top:160px">R</div>
+      <div class="gear-node" data-gear="1">1</div>
+      <div class="gear-node" data-gear="3">3</div>
+      <div class="gear-node" data-gear="5">5</div>
+      <div class="gear-node" data-gear="N">N</div>
+      <div class="gear-node" data-gear="2">2</div>
+      <div class="gear-node" data-gear="4">4</div>
+      <div class="gear-node" data-gear="R">R</div>
     </div>
 
     <div class="steer-buttons" id="steer-buttons" style="display:none">

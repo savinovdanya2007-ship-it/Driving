@@ -10,11 +10,12 @@
   html,body{height:100%}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#000;color:var(--text);overflow:hidden;user-select:none;touch-action:none}
 
-  /* ---------- ГЛАВНОЕ МЕНЮ (непрозрачное, поверх всего) ---------- */
+  /* ---------- ГЛАВНОЕ МЕНЮ ---------- */
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;
     padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
     max-width:900px;margin:0 auto;z-index:100;background:var(--bg)}
-  #home-screen{background:var(--bg);z-index:100}
+  #home-screen{max-width:none;margin:0;background:var(--bg);z-index:100;
+    padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
   .screen.hidden,#home-screen.hidden{display:none !important}
   .topbar{display:flex;align-items:center;gap:10px;height:44px;flex:0 0 44px}
   .title{font-size:18px;font-weight:700;color:var(--accent);letter-spacing:.05em;margin-right:auto}
@@ -45,8 +46,8 @@
   #scene-container{position:absolute;inset:0}
   #scene-container canvas{display:block}
   .mirror{position:absolute;border:2px solid rgba(255,255,255,.25);border-radius:10px;background:#000}
-  #rear-mirror{top:64px;left:50%;transform:translateX(-50%);width:min(36vw,280px);height:min(10vw,60px)}
-  #left-mirror{top:50%;left:10px;width:min(24vw,160px);height:min(12vw,76px)}
+  #rear-mirror{top:120px;left:50%;transform:translateX(-50%);width:min(36vw,280px);height:min(10vw,60px)}
+  #left-mirror{top:40%;left:10px;width:min(24vw,160px);height:min(12vw,76px)}
   .hud{position:absolute;inset:0;pointer-events:none}
   .hud > *{pointer-events:auto}
   .hbtn{height:44px;min-width:52px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
@@ -56,23 +57,20 @@
   .hbtn.active-blue{background:#1e3a8a;border-color:#3b82f6}
   .hbtn.pressed{transform:scale(.95)}
 
-  /* Верхний левый ряд: МЕНЮ, ⋯, 📷, ⏸, РУЛЬ */
   .hud-left{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:52%}
-  /* Верхний правый ряд: START, (P) */
   .hud-right{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;gap:6px}
   .menu-extra{position:absolute;top:calc(110px + env(safe-area-inset-top));left:10px;background:rgba(10,15,28,.96);
     border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;display:none;flex-direction:column;gap:6px;z-index:5}
   .menu-extra.open{display:flex}
 
-  /* Инфо-плашки под левым рядом */
   .info-row{position:absolute;top:calc(64px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;font-size:13px;flex-wrap:wrap;max-width:52%}
   .info-chip{background:rgba(10,15,28,.8);padding:6px 10px;border-radius:10px;white-space:nowrap}
   .stats{position:absolute;left:10px;top:calc(110px + env(safe-area-inset-top));display:none}
   .badge{position:absolute;top:calc(64px + env(safe-area-inset-top));right:10px;background:#b45309;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800}
   .badge.hidden{display:none}
 
-  /* Блок скорости и передачи по центру сверху */
-  .speed-box{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);
+  /* Блок скорости: опущен ниже ряда кнопок, не наезжает на РУЛЬ */
+  .speed-box{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);
     background:rgba(10,15,28,.85);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:8px 14px;min-width:200px}
   .speed-row{display:flex;align-items:baseline;gap:10px}
   .hud-gear{font-size:30px;font-weight:900;color:#38bdf8;line-height:1}
@@ -87,7 +85,6 @@
   #hit-border{position:absolute;inset:0;border:6px solid rgba(239,68,68,0);pointer-events:none}
   #hit-border.active{border-color:rgba(239,68,68,.7)}
 
-  /* Педали: СЦЕПЛ. слева (вертикальный столб), ТОРМОЗ и ГАЗ справа */
   .pedal{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));width:76px;height:190px;
     display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:800}
   #pedal-clutch{left:10px;color:var(--gold)}
@@ -99,14 +96,12 @@
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
-  /* Рычаг передач справа, отодвинут от педалей */
   .shifter{position:absolute;right:190px;bottom:calc(10px + env(safe-area-inset-bottom));width:150px;height:200px;
     background:rgba(10,15,28,.85);border-radius:16px;border:1px solid rgba(255,255,255,.1);touch-action:none}
   .gear-node{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:10px;background:rgba(255,255,255,.1);
     display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
   .gear-node.active{background:var(--gold);color:#000}
 
-  /* Рулевые кнопки и круглый руль, по центру снизу, не наезжают на педали */
   .steer-buttons{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px}
   .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(20,28,40,.8);color:var(--text);font-size:22px;font-family:inherit}
   .steer-btn.pressed{background:rgba(250,204,21,.4)}

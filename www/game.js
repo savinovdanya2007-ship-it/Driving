@@ -164,8 +164,11 @@ on($('btn-launch-game'), 'click', async () => {
 });
 on($('btn-home'), 'pointerdown', (e) => { e.preventDefault(); if (homeScreenEl) homeScreenEl.classList.remove('hidden'); });
 on(btnMoreEl, 'pointerdown', (e) => { e.preventDefault(); if (menuExtraEl) menuExtraEl.classList.toggle('open'); });
-on($('btn-camera'), 'pointerdown', (e) => { e.preventDefault(); });
-on($('btn-pause'), 'pointerdown', (e) => { e.preventDefault(); });
+
+// Заглушки: пока не реализовано, показываем подсказку «Скоро»
+function showSoon() { showTempHint('Скоро'); }
+on($('btn-camera'), 'pointerdown', (e) => { e.preventDefault(); showSoon(); });
+on($('btn-pause'), 'pointerdown', (e) => { e.preventDefault(); showSoon(); });
 
 const pedalUI = {
   clutch: { track: document.querySelector('#pedal-clutch .pedal-track'), fill: $('fill-clutch'), cap: $('cap-clutch') },
@@ -302,8 +305,6 @@ function stepPhysics(dt) {
   state.hitCooldown = Math.max(0, state.hitCooldown - dt);
   tempHintTimer = Math.max(0, tempHintTimer - dt);
 
-  // Автоуправление: плавный руль по отклонению от центра полосы, с демпфированием,
-  // без резких поворотов, чтобы машина не виляла.
   if (state.autoDrive) {
     const laneX = state.x > 0.2 ? 2.1 : -2.1;
     const offset = laneX - state.x;
@@ -404,7 +405,6 @@ function stepPhysics(dt) {
 
   car.position.set(state.x, 0, state.z);
   car.rotation.y = state.yaw;
-  // Камера водителя: место водителя, смотрит вперёд
   cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, 1.02, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
   cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, 0.95, state.z - 0.30 * nRightZ + nFwdZ * 24);
 

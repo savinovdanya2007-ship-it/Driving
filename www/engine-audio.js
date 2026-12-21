@@ -9,7 +9,8 @@ const engineAudio = {
   noiseFilter: null,
   lowFilter: null,
   noiseGain: null,
-  smoothRpm: 900
+  smoothRpm: 900,
+  smoothGas: 0
 };
 
 export function getEngineAudio() {
@@ -28,12 +29,12 @@ export async function initEngineAudio() {
   const masterGain = ctx.createGain();
   masterGain.gain.value = 0.0001;
 
-  // Ровный низкий тон мотора, без модуляции
+  // Низкий тон мотора: синус вместо пилы, без резкого обертона
   const pulseOsc = ctx.createOscillator();
-  pulseOsc.type = 'sawtooth';
-  pulseOsc.frequency.value = 40;
+  pulseOsc.type = 'sine';
+  pulseOsc.frequency.value = 36;
   const pulseGain = ctx.createGain();
-  pulseGain.gain.value = 0.12;
+  pulseGain.gain.value = 0.1;
 
   // Шум выхлопа, мягко отфильтрованный
   const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -46,14 +47,14 @@ export async function initEngineAudio() {
   const noiseFilter = ctx.createBiquadFilter();
   noiseFilter.type = 'bandpass';
   noiseFilter.frequency.value = 110;
-  noiseFilter.Q.value = 0.9;
+  noiseFilter.Q.value = 0.7;
 
   const lowFilter = ctx.createBiquadFilter();
   lowFilter.type = 'lowpass';
-  lowFilter.frequency.value = 260;
+  lowFilter.frequency.value = 240;
 
   const noiseGain = ctx.createGain();
-  noiseGain.gain.value = 0.08;
+  noiseGain.gain.value = 0.07;
 
   pulseOsc.connect(pulseGain);
   pulseGain.connect(masterGain);
@@ -78,19 +79,23 @@ export function updateEngineAudio(rpm, gas, running, redline = 6000) {
   const now = a.ctx.currentTime;
 
   if (!a.enabled || !running || rpm <= 60) {
-    a.masterGain.gain.setTargetAtTime(0.0001, now, 0.1);
+    a.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
     return;
   }
 
-  a.smoothRpm += (rpm - a.smoothRpm) * 0.1;
+  // Сглаживаем и обороты, и газ, чтобы не было рывков громкости
+  a.smoothRpm += (rpm - a.smoothRpm) * 0.06;
+  a.smoothGas += (gas - a.smoothGas) * 0.08;
   const ratio = THREE.MathUtils.clamp(a.smoothRpm / redline, 0, 1);
 
-  a.pulseOsc.frequency.setTargetAtTime(THREE.MathUtils.clamp(a.smoothRpm / 25, 30, 160), now, 0.12);
-  a.noiseFilter.frequency.setTargetAtTime(100 + ratio * 180 + gas * 80, now, 0.12);
-  a.lowFilter.frequency.setTargetAtTime(220 + ratio * 160 + gas * 120, now, 0.12);
+  // Частота тона плавно растёт с оборотами, без привязки к газу
+  a.pulseOsc.frequency.setTargetAtTime(THREE.MathUtils.clamp(a.smoothRpm / 25, 30, 160), now, 0.2);
+  a.noiseFilter.frequency.setTargetAtTime(100 + ratio * 150 + a.smoothGas * 60, now, 0.2);
+  a.lowFilter.frequency.setTargetAtTime(220 + ratio * 120 + a.smoothGas * 80, now, 0.2);
 
-  const vol = 0.18 + ratio * 0.12 + gas * 0.1;
-  a.masterGain.gain.setTargetAtTime(vol, now, gas > 0.05 ? 0.08 : 0.15);
+  // На холостом громкость почти постоянная, газ добавляет только под нагрузкой
+  const vol = 0.16 + ratio * 0.1 + a.smoothGas * 0.08;
+  a.masterGain.gain.setTargetAtTime(vol, now, 0.2);
 }
 
 export function setEngineSoundEnabled(on) {

@@ -5,127 +5,124 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ВАЗ Симулятор</title>
 <style>
-  :root{ --accent:#c9a54a; --accent-dim:#7a6430; --bg:#0c1320; --panel:#151f2e; --panel2:#1c2839; --text:#d7dde6; --muted:#7d8898; }
+  :root{ --bg:#0e1420; --panel:#161f2e; --panel2:#1d2839; --line:rgba(255,255,255,.07); --text:#d5dbe5; --muted:#7b8699; --accent:#b39a5c; }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;user-select:none}
-  .screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));gap:10px;max-width:900px;margin:0 auto}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));max-width:900px;margin:0 auto}
   .screen.hidden{display:none}
-  .topbar{display:flex;align-items:center;gap:10px;min-height:44px}
-  .title{font-size:20px;font-weight:700;color:var(--accent);letter-spacing:.04em;margin-right:auto}
-  .icon-btn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:12px;font-size:19px;color:var(--text);cursor:pointer}
-  .stage{position:relative;flex:1 1 auto;min-height:160px;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1b2636,#0c1320 70%)}
-  #car-canvas,#garage-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-  .stage-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;padding:20px}
-  .panel{background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:10px 12px;overflow-y:auto;max-height:50dvh}
-  .selected-label{font-size:13px;color:var(--accent);padding:2px 2px 8px}
-  .group{margin-bottom:8px}
-  .group-row{display:flex;align-items:center;gap:8px}
-  .group-name{flex:0 0 74px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.05em}
-  .group-grid{display:flex;gap:6px;flex:1;flex-wrap:wrap}
-  .pick-btn{flex:1 1 0;min-height:44px;padding:6px 8px;background:var(--panel2);border:1px solid rgba(255,255,255,.05);border-radius:12px;color:var(--text);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
-  .pick-btn.selected{border-color:var(--accent);color:#f1e3b5;background:#2a2516}
-  .btn{width:100%;min-height:52px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:16px;font-weight:600;cursor:pointer}
-  .btn.primary{background:linear-gradient(180deg,#b8943f,#8c6f2b);border-color:transparent;color:#17120a;font-weight:800;letter-spacing:.06em;min-height:58px;font-size:18px}
+  .topbar{display:flex;align-items:center;gap:10px;height:44px;flex:0 0 44px}
+  .title{font-size:18px;font-weight:700;color:var(--accent);letter-spacing:.05em;margin-right:auto}
+  .icon-btn{width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:16px;cursor:pointer;font-family:inherit}
+  .stage{position:relative;flex:0 0 36%;min-height:150px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1a2536,#0e1420 75%);border:1px solid var(--line)}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .stage-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;padding:16px}
+  .panel{flex:1 1 auto;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;overflow-y:auto}
+  .selected-label{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .group{margin-bottom:10px}
+  .group-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
+  .group-grid{display:flex;gap:6px;flex-wrap:wrap}
+  .pick-btn{flex:1 1 0;min-width:80px;min-height:44px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
+  .pick-btn.selected{border-color:var(--accent);color:#ece3c8}
+  .actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
   .row2{display:flex;gap:8px}
-  .row2 .btn{flex:1}
-  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(20,28,40,.95);border:1px solid var(--accent-dim);color:var(--text);padding:8px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
-  .toast.show{opacity:1}
+  .btn{flex:1;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:15px;cursor:pointer}
+  .btn.primary{min-height:56px;background:#2a3a52;border-color:#3a4f6e;color:#e6ecf5;font-size:17px;font-weight:700;letter-spacing:.06em}
   .list{display:flex;flex-direction:column;gap:8px}
   .list .btn{text-align:left;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
   .tag{font-size:12px;color:var(--muted)}
-  .tag.ok{color:var(--accent)}
+  .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+  .toast.show{opacity:1}
+  .garage-stage{flex:1 1 auto;position:relative;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1a2536,#0e1420 75%);border:1px solid var(--line)}
+  .garage-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 </style>
 </head>
 <body>
 
-<!-- ГЛАВНЫЙ ЭКРАН -->
 <div class="screen" id="home-screen">
   <header class="topbar">
     <div class="title">ВАЗ СИМУЛЯТОР</div>
-    <button class="icon-btn" type="button" aria-label="Настройки">⚙️</button>
+    <button class="icon-btn" type="button" id="btn-settings" aria-label="Настройки">⚙</button>
   </header>
 
   <section class="stage" id="car-stage">
     <canvas id="car-canvas"></canvas>
-    <div class="stage-error" id="car-stage-error">Не удалось загрузить модель ./assets/vaz2107.glb</div>
+    <div class="stage-error" id="car-stage-error">Не удалось загрузить ./assets/vaz2107.glb</div>
   </section>
 
   <main class="panel">
-    <div class="selected-label" id="home-selected-label">Выбрано: ВАЗ-2107 · Полигон</div>
+    <div class="selected-label" id="home-selected-label">ВАЗ-2107 · Полигон · День</div>
 
-    <div class="group"><div class="group-row">
+    <div class="group">
       <div class="group-name">Машина</div>
       <div class="group-grid" id="home-car-grid">
         <button type="button" class="pick-btn selected" data-car="vaz2107">ВАЗ-2107</button>
         <button type="button" class="pick-btn" data-car="vaz2114">ВАЗ-2114</button>
       </div>
-    </div></div>
+    </div>
 
-    <div class="group"><div class="group-row">
+    <div class="group">
       <div class="group-name">Трасса</div>
       <div class="group-grid" id="home-track-grid">
         <button type="button" class="pick-btn selected" data-track="range">Полигон</button>
         <button type="button" class="pick-btn" data-track="highway">Трасса</button>
         <button type="button" class="pick-btn" data-track="country">Сельская</button>
       </div>
-    </div></div>
+    </div>
 
-    <div class="group"><div class="group-row">
+    <div class="group">
       <div class="group-name">Погода</div>
       <div class="group-grid" id="home-weather-grid">
         <button type="button" class="pick-btn selected" data-weather="clear-day">День</button>
         <button type="button" class="pick-btn" data-weather="fog">Туман</button>
         <button type="button" class="pick-btn" data-weather="night">Ночь</button>
       </div>
-    </div></div>
+    </div>
 
-    <div class="group"><div class="group-row">
+    <div class="group">
       <div class="group-name">Режим</div>
       <div class="group-grid" id="home-auto-grid">
         <button type="button" class="pick-btn selected" data-auto="manual">Ручное</button>
         <button type="button" class="pick-btn" data-auto="auto">Автополоса</button>
       </div>
-    </div></div>
+    </div>
 
-    <div class="group"><div class="group-row">
+    <div class="group">
       <div class="group-name">Единицы</div>
       <div class="group-grid" id="home-unit-grid">
         <button type="button" class="pick-btn selected" data-unit="kmh">км/ч</button>
         <button type="button" class="pick-btn" data-unit="mph">mph</button>
       </div>
-    </div></div>
+    </div>
   </main>
 
-  <div class="row2">
-    <button class="btn" type="button" id="btn-garage">Гараж</button>
-    <button class="btn" type="button" id="btn-maps">Карты</button>
+  <div class="actions">
+    <div class="row2">
+      <button class="btn" type="button" id="btn-garage">Гараж</button>
+      <button class="btn" type="button" id="btn-maps">Карты</button>
+    </div>
+    <button type="button" class="btn primary" id="btn-launch-game">ПОЕХАЛИ</button>
   </div>
-  <button type="button" class="btn primary" id="btn-launch-game">ПОЕХАЛИ</button>
 </div>
 
-<!-- КАРТЫ -->
 <div class="screen hidden" id="maps-screen">
   <header class="topbar">
     <button class="icon-btn" type="button" data-back="home-screen" aria-label="Назад">←</button>
-    <div class="title">Карты</div>
+    <div class="title">КАРТЫ</div>
   </header>
   <div class="list">
-    <button class="btn" type="button" data-map="range">Полигон <span class="tag ok">готово</span></button>
-    <button class="btn" type="button" data-map="city">Город <span class="tag">Скоро</span></button>
-    <button class="btn" type="button" data-map="highway">Загородное шоссе с гаражами <span class="tag">Скоро</span></button>
+    <button class="btn" type="button" data-map="range">Полигон <span class="tag">выбрать</span></button>
+    <button class="btn" type="button" data-map="city">Город <span class="tag">скоро</span></button>
+    <button class="btn" type="button" data-map="highway">Загородное шоссе с гаражами <span class="tag">скоро</span></button>
   </div>
 </div>
 
-<!-- ГАРАЖ -->
 <div class="screen hidden" id="garage-screen">
   <header class="topbar">
     <button class="icon-btn" type="button" data-back="home-screen" aria-label="Назад">←</button>
-    <div class="title">Гараж</div>
+    <div class="title">ГАРАЖ</div>
   </header>
-  <section class="stage" style="flex:1 1 auto">
-    <canvas id="garage-canvas"></canvas>
-  </section>
+  <section class="garage-stage"><canvas id="garage-canvas"></canvas></section>
   <div class="tag" style="text-align:center">ВАЗ-2107 · вращайте пальцем</div>
 </div>
 
@@ -144,29 +141,26 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (id) => document.getElementById(id);
 const toastEl = $('toast');
-function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(()=>toastEl.classList.remove('show'), 1400); }
+function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => toastEl.classList.remove('show'), 1400); }
 
-// Экраны
 function showScreen(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.back)));
-$('btn-garage').addEventListener('click', () => { showScreen('garage-screen'); resizeGarage(); });
+$('btn-garage').addEventListener('click', () => showScreen('garage-screen'));
 $('btn-maps').addEventListener('click', () => showScreen('maps-screen'));
+$('btn-settings').addEventListener('click', () => toast('Скоро'));
+
 document.querySelectorAll('[data-map]').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.map !== 'range') { toast('Скоро'); return; }
-  // Полигон: выбираем трассу range и возвращаемся на главный экран
-  const btn = document.querySelector('#home-track-grid [data-track="range"]');
-  if (btn) btn.click();
+  document.querySelector('#home-track-grid [data-track="range"]').click();
   showScreen('home-screen');
 }));
-document.querySelector('.topbar .icon-btn[aria-label="Настройки"]').addEventListener('click', () => toast('Скоро'));
 
-// Выбор опций: подсветка и подпись (сохранение делает game.js по data-атрибутам)
 const trackNames = { range: 'Полигон', highway: 'Трасса', country: 'Сельская' };
 const weatherNames = { 'clear-day': 'День', fog: 'Туман', night: 'Ночь' };
 function refreshLabel(){
   const t = document.querySelector('#home-track-grid .selected')?.dataset.track;
   const w = document.querySelector('#home-weather-grid .selected')?.dataset.weather;
-  $('home-selected-label').textContent = `Выбрано: ВАЗ-2107 · ${trackNames[t] || ''} · ${weatherNames[w] || ''}`;
+  $('home-selected-label').textContent = `ВАЗ-2107 · ${trackNames[t] || ''} · ${weatherNames[w] || ''}`;
 }
 ['home-car-grid','home-track-grid','home-weather-grid','home-auto-grid','home-unit-grid'].forEach(id => {
   const grid = $(id);
@@ -179,9 +173,7 @@ function refreshLabel(){
   });
 });
 
-// Превью машины (главный экран и гараж)
-function makeViewer(canvasId, stageEl, errEl){
-  const canvas = $(canvasId);
+function makeViewer(canvas, stageEl, errEl){
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const scene = new THREE.Scene();
@@ -211,17 +203,17 @@ function makeViewer(canvasId, stageEl, errEl){
   }
   return { resize, render(){ if (!dragging) group.rotation.y += 0.002; renderer.render(scene, camera); } };
 }
-const homeView = makeViewer('car-canvas', $('car-stage'), $('car-stage-error'));
-const garageView = makeViewer('garage-canvas', document.querySelector('#garage-screen .stage'), null);
+const homeView = makeViewer($('car-canvas'), $('car-stage'), $('car-stage-error'));
+const garageView = makeViewer($('garage-canvas'), document.querySelector('.garage-stage'), null);
 new ResizeObserver(() => homeView.resize()).observe($('car-stage'));
-function resizeGarage(){ garageView.resize(); }
-homeView.resize();
-renderer_loop();
-function renderer_loop(){
+new ResizeObserver(() => garageView.resize()).observe(document.querySelector('.garage-stage'));
+homeView.resize(); garageView.resize();
+
+(function loop(){
   homeView.render();
   if (!$('garage-screen').classList.contains('hidden')) garageView.render();
-  requestAnimationFrame(renderer_loop);
-}
+  requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>

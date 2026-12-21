@@ -8,6 +8,10 @@ const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
 const setText = (el, t) => { if (el) el.textContent = t; };
 const setClass = (el, cls, v) => { if (el) el.classList.toggle(cls, v); };
 
+async function safeAudioInit() {
+  try { await initEngineAudio(); } catch (e) { console.warn('Звук не инициализирован', e); }
+}
+
 const container = $('scene-container');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -134,13 +138,12 @@ const hShifter = $('h-shifter');
 const steerButtonsWrap = $('steer-buttons'), wheelOverlay = $('wheel-overlay');
 
 const homeDraft = { carId: 'vaz2107', track: 'range', weather: 'clear-day', auto: 'manual', unit: 'kmh' };
-const trackNames = { range: 'Автодром', highway: 'Трасса', country: 'Сельская дорога' };
-const refreshHomeLabel = () => setText(homeSelectedLabelEl, `Выбрано: ${CAR_SPECS.vaz2107.name} · ${trackNames[homeDraft.track]}`);
+const trackNames = { range: 'Полигон', highway: 'Трасса', country: 'Сельская дорога' };
 
 [['#home-track-grid .pick-btn', 'track'], ['#home-weather-grid .pick-btn', 'weather'], ['#home-auto-grid .pick-btn', 'auto'], ['#home-unit-grid .pick-btn', 'unit']].forEach(([sel, key]) => {
   document.querySelectorAll(sel).forEach((b) => on(b, 'click', () => {
     document.querySelectorAll(sel).forEach((x) => x.classList.remove('selected'));
-    b.classList.add('selected'); homeDraft[key] = b.dataset[key]; refreshHomeLabel();
+    b.classList.add('selected'); homeDraft[key] = b.dataset[key];
   }));
 });
 
@@ -155,17 +158,17 @@ function applyEnvironmentSettings() {
   if (state.engineRunning && state.gear === 'N') state.rpm = spec.idleRpm;
 }
 
+// ПОЕХАЛИ: меню скрывается всегда, звук не обязателен
 on($('btn-launch-game'), 'click', async () => {
-  await initEngineAudio();
   Object.assign(state, { weather: homeDraft.weather, track: homeDraft.track, autoDrive: homeDraft.auto === 'auto', unit: homeDraft.unit });
   applyEnvironmentSettings();
-  syncEngineAndBrakeButtons();
   if (homeScreenEl) homeScreenEl.classList.add('hidden');
+  await safeAudioInit();
+  syncEngineAndBrakeButtons();
 });
 on($('btn-home'), 'pointerdown', (e) => { e.preventDefault(); if (homeScreenEl) homeScreenEl.classList.remove('hidden'); });
 on(btnMoreEl, 'pointerdown', (e) => { e.preventDefault(); if (menuExtraEl) menuExtraEl.classList.toggle('open'); });
 
-// Заглушки: пока не реализовано, показываем подсказку «Скоро»
 function showSoon() { showTempHint('Скоро'); }
 on($('btn-camera'), 'pointerdown', (e) => { e.preventDefault(); showSoon(); });
 on($('btn-pause'), 'pointerdown', (e) => { e.preventDefault(); showSoon(); });
@@ -188,7 +191,7 @@ function bindPedal(id, k) {
   const track = box.querySelector('.pedal-track');
   let ptr = null;
   const upd = (e) => { const r = track.getBoundingClientRect(); pedals[k] = THREE.MathUtils.clamp(1 - (e.clientY - r.top) / r.height, 0, 1); renderPedalVisual(k); };
-  on(box, 'pointerdown', async (e) => { e.preventDefault(); await initEngineAudio(); ptr = e.pointerId; box.setPointerCapture(ptr); upd(e); });
+  on(box, 'pointerdown', async (e) => { e.preventDefault(); await safeAudioInit(); ptr = e.pointerId; box.setPointerCapture(ptr); upd(e); });
   on(box, 'pointermove', (e) => { if (e.pointerId === ptr) upd(e); });
   const rel = (e) => { if (e.pointerId === ptr) { ptr = null; pedals[k] = 0; renderPedalVisual(k); } };
   on(box, 'pointerup', rel); on(box, 'pointercancel', rel);
@@ -238,7 +241,7 @@ function syncEngineAndBrakeButtons() {
 syncEngineAndBrakeButtons();
 
 on(btnStartEl, 'pointerdown', async (e) => {
-  e.preventDefault(); await initEngineAudio();
+  e.preventDefault(); await safeAudioInit();
   const spec = CAR_SPECS.vaz2107;
   if (state.engineRunning) { state.engineRunning = false; state.rpm = 0; }
   else if (state.gear === 'N' || pedals.clutch > 0.55) { state.engineRunning = true; state.stalled = false; state.rpm = spec.idleRpm + 80; }
@@ -248,7 +251,7 @@ on(btnStartEl, 'pointerdown', async (e) => {
 on(btnHandbrakeEl, 'pointerdown', (e) => { e.preventDefault(); state.handbrake = !state.handbrake; syncEngineAndBrakeButtons(); });
 on(btnAutoDriveEl, 'pointerdown', (e) => { e.preventDefault(); state.autoDrive = !state.autoDrive; syncEngineAndBrakeButtons(); });
 on(btnSoundEl, 'pointerdown', async (e) => {
-  e.preventDefault(); await initEngineAudio();
+  e.preventDefault(); await safeAudioInit();
   setEngineSoundEnabled(!getEngineAudio().enabled);
   syncEngineAndBrakeButtons();
 });
@@ -277,14 +280,14 @@ on(btnSteerModeEl, 'pointerdown', (e) => {
 function bindHold(id, k) {
   const el = $(id);
   if (!el) return;
-  on(el, 'pointerdown', async (e) => { e.preventDefault(); await initEngineAudio(); keyInput[k] = true; el.classList.add('pressed'); });
+  on(el, 'pointerdown', async (e) => { e.preventDefault(); await safeAudioInit(); keyInput[k] = true; el.classList.add('pressed'); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => on(el, ev, (e) => { e.preventDefault(); keyInput[k] = false; el.classList.remove('pressed'); }));
 }
 bindHold('btn-left', 'left'); bindHold('btn-right', 'right');
 
 let wheelPtr = null, lastWheelAngle = 0;
 on(wheelOverlay, 'pointerdown', async (e) => {
-  e.preventDefault(); await initEngineAudio(); wheelPtr = e.pointerId; wheelOverlay.setPointerCapture(wheelPtr);
+  e.preventDefault(); await safeAudioInit(); wheelPtr = e.pointerId; wheelOverlay.setPointerCapture(wheelPtr);
   const r = wheelOverlay.getBoundingClientRect();
   lastWheelAngle = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
 });

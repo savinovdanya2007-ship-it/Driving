@@ -93,42 +93,44 @@ jobs:
           path = Path(sys.argv[1])
           src = path.read_text(encoding="utf-8")
 
-          needed_imports = [
+          imports = [
               "import android.os.Build;",
               "import android.view.WindowManager;",
               "import androidx.core.view.WindowCompat;",
               "import androidx.core.view.WindowInsetsCompat;",
               "import androidx.core.view.WindowInsetsControllerCompat;",
           ]
-          for imp in needed_imports:
-              if imp not in src:
-                  anchor = "import android.os.Bundle;"
-                  if anchor in src:
-                      src = src.replace(anchor, anchor + "\n" + imp, 1)
-                  else:
-                      src = imp + "\n" + src
+          pkg_match = re.search(r"^package\s+[^;]+;", src, re.M)
+          if pkg_match:
+              existing = "\n".join(i for i in imports if i not in src)
+              if existing:
+                  src = src[:pkg_match.end()] + "\n" + existing + src[pkg_match.end():]
 
           if "WindowInsetsControllerCompat ctrl" not in src:
-              pattern = re.compile(r"(super\.onCreate\(savedInstanceState\);)")
-              if pattern.search(src):
+              cls = re.search(r"(public\s+class\s+MainActivity[^{]*\{)", src)
+              if cls:
                   block = (
-                      r"\1"
-                      + "\n        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);"
-                      + "\n        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {"
-                      + "\n            getWindow().getAttributes().layoutInDisplayCutoutMode ="
-                      + "\n                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;"
-                      + "\n        }"
-                      + "\n        WindowInsetsControllerCompat ctrl ="
-                      + "\n            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());"
-                      + "\n        ctrl.hide(WindowInsetsCompat.Type.systemBars());"
-                      + "\n        ctrl.setSystemBarsBehavior("
-                      + "\n            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);"
+                      cls.group(1)
+                      + "\n    @Override\n"
+                      + "    protected void onCreate(android.os.Bundle savedInstanceState) {\n"
+                      + "        super.onCreate(savedInstanceState);\n"
+                      + "        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);\n"
+                      + "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {\n"
+                      + "            getWindow().getAttributes().layoutInDisplayCutoutMode =\n"
+                      + "                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;\n"
+                      + "        }\n"
+                      + "        WindowInsetsControllerCompat ctrl =\n"
+                      + "            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());\n"
+                      + "        ctrl.hide(WindowInsetsCompat.Type.systemBars());\n"
+                      + "        ctrl.setSystemBarsBehavior(\n"
+                      + "            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);\n"
+                      + "    }\n"
                   )
-                  src = pattern.sub(block, src, count=1)
+                  src = src[:cls.start()] + block + src[cls.end():]
                   path.write_text(src, encoding="utf-8")
-                  print("OK: fullscreen вставлен в onCreate")
+                  print("OK: fullscreen вставлен в MainActivity")
               else:
-                  print("WARN: 'super.onCreate(savedInstanceState);' не найдено, фуллскрин в Java пропущен")
+                  print("WARN: класс MainActivity не найден, фуллскрин в Java пропущен")
 
           styles_path = Path("android/app/src/main/res/values/styles.xml")
           if styles_path.exists():

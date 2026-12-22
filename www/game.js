@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildCabin, applyWheelSpin } from './cabin.js';
+import { buildCabin } from './cabin.js';
 import { initEngineAudio, updateEngineAudio, setEngineSoundEnabled, getEngineAudio } from './engine-audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -8,13 +8,36 @@ const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
 const setText = (el, t) => { if (el) el.textContent = t; };
 const setClass = (el, cls, v) => { if (el) el.classList.toggle(cls, v); };
 
-async function safeAudioInit() {
-  try { await initEngineAudio(); } catch (e) { console.warn('Звук не инициализирован', e); }
+// ---------- НАСТРОЙКИ (localStorage) ----------
+const SETTINGS_KEY = 'vaz2107_settings_v1';
+const DEFAULT_SETTINGS = {
+  sound: 'Вкл', units: 'км/ч', steer: 'РУЛЬ', auto: 'Ручное', quality: 'Среднее', trees: 'Вкл'
+};
+const settings = loadSettings();
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return { ...DEFAULT_SETTINGS, ...(raw ? JSON.parse(raw) : {}) };
+  } catch (e) {
+    return { ...DEFAULT_SETTINGS };
+  }
 }
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* нет доступа к хранилищу */ }
+}
+
+// Уровни графики: pixelRatio, туман (ближе/дальше), видны ли зеркала
+const QUALITY = {
+  'Низкое':  { pixelRatio: 1,   fogNear: 60,  fogFar: 220, mirrors: false },
+  'Среднее': { pixelRatio: 1.5, fogNear: 85,  fogFar: 290, mirrors: true  },
+  'Высокое': { pixelRatio: 2,   fogNear: 110, fogFar: 340, mirrors: true  }
+};
+function currentQuality() { return QUALITY[settings.quality] || QUALITY['Среднее']; }
 
 const container = $('scene-container');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, currentQuality().pixelRatio));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
@@ -116,8 +139,8 @@ const TWO_PI = Math.PI * 2;
 const state = {
   carId: 'vaz2107', x: -2.1, z: 55, yaw: 0, vx: 0, vz: 0, steerAngle: 0,
   gear: 'N', engineRunning: true, stalled: false, rpm: 900, handbrake: true,
-  totalMeters: 0, noStallMeters: 0, hitCooldown: 0, steerMode: 'wheel',
-  autoDrive: false, track: 'range', weather: 'clear-day', unit: 'kmh', soundOn: true,
+  totalMeters: 0, noStallMeters: 0, hitCooldown: 0,
+  autoDrive: false, track: 'range', weather: 'clear-day', unit: 'kmh',
   shiftTimer: 0
 };
 const pedals = { clutch: 0, brake: 0, gas: 0 };
@@ -154,18 +177,69 @@ const trackNames = { range: 'Полигон', highway: 'Трасса', country: 
 });
 
 function applyEnvironmentSettings() {
-  if (state.weather === 'clear-day') { scene.background.setHex(0x7dd3fc); scene.fog = new THREE.Fog(0xbae6fd, 85, 290); hemiLight.intensity = 1.2; sunLight.intensity = 1.5; }
-  else if (state.weather === 'fog') { scene.background.setHex(0xcbd5e1); scene.fog = new THREE.Fog(0xcbd5e1, 18, 95); hemiLight.intensity = 0.85; sunLight.intensity = 0.75; }
-  else { scene.background.setHex(0x0f172a); scene.fog = new THREE.Fog(0x0f172a, 35, 150); hemiLight.intensity = 0.45; sunLight.intensity = 0.35; }
-  sceneryTrees.forEach((t, i) => { t.visible = state.track === 'range' ? i % 2 === 0 : true; });
+  const q = currentQuality();
+  if (state.weather === 'clear-day') { scene.background.setHex(0x7dd3fc); hemiLight.intensity = 1.2; sunLight.intensity = 1.5; }
+  else if (state.weather === 'fog') { scene.background.setHex(0xcbd5e1); hemiLight.intensity = 0.85; sunLight.intensity = 0.75; }
+  else { scene.background.setHex(0x0f172a); hemiLight.intensity = 0.45; sunLight.intensity = 0.35; }
+  const fogColor = scene.background.getHex();
+  const fogNear = state.weather === 'fog' ? 18 : q.fogNear;
+  const fogFar = state.weather === 'fog' ? 95 : q.fogFar;
+  scene.fog = new THREE.Fog(fogColor, fogNear, fogFar);
+
+  const treesOn = settings.trees !== 'Выкл';
+  sceneryTrees.forEach((t, i) => {
+    t.visible = treesOn && (state.track === 'range' ? i % 2 === 0 : true);
+  });
+  rearCanvas.style.display = q.mirrors ? 'block' : 'none';
+  leftCanvas.style.display = q.mirrors ? 'block' : 'none';
+
   const spec = CAR_SPECS.vaz2107;
   setText(topUnitEl, state.unit === 'mph' ? 'mph' : 'км/ч');
   setText(statCarEl, spec.name);
   if (state.engineRunning && state.gear === 'N') state.rpm = spec.idleRpm;
 }
 
+// Применить настройки к интерфейсу и игре
+function applySettings() {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, currentQuality().pixelRatio));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  state.unit = settings.units === 'mph' ? 'mph' : 'kmh';
+  state.steerMode = settings.steer === 'КНОПКИ' ? 'buttons' : 'wheel';
+  state.autoDrive = settings.auto === 'Автополоса';
+  setEngineSoundEnabled(settings.sound !== 'Выкл');
+  applySteerMode();
+  applyEnvironmentSettings();
+  syncEngineAndBrakeButtons();
+  // Подписи в экране настроек
+  const map = { 'set-sound': settings.sound, 'set-units': settings.units, 'set-steer': settings.steer,
+    'set-auto': settings.auto, 'set-quality': settings.quality, 'set-trees': settings.trees };
+  Object.entries(map).forEach(([id, v]) => {
+    const b = $(id); if (!b) return;
+    b.textContent = v;
+    b.classList.toggle('on', v !== Object.values(DEFAULT_SETTINGS).find((d) => d === v) || false);
+  });
+}
+
+// Переключатели в настройках: меняем значение, сохраняем, применяем
+const settingKeys = {
+  'set-sound': { key: 'sound', list: ['Вкл', 'Выкл'] },
+  'set-units': { key: 'units', list: ['км/ч', 'mph'] },
+  'set-steer': { key: 'steer', list: ['РУЛЬ', 'КНОПКИ'] },
+  'set-auto': { key: 'auto', list: ['Ручное', 'Автополоса'] },
+  'set-quality': { key: 'quality', list: ['Низкое', 'Среднее', 'Высокое'] },
+  'set-trees': { key: 'trees', list: ['Вкл', 'Выкл'] }
+};
+Object.entries(settingKeys).forEach(([id, { key, list }]) => {
+  on($(id), 'click', () => {
+    const i = (list.indexOf(settings[key]) + 1) % list.length;
+    settings[key] = list[i];
+    saveSettings();
+    applySettings();
+  });
+});
+
 on($('btn-launch-game'), 'click', async () => {
-  Object.assign(state, { weather: homeDraft.weather, track: homeDraft.track, autoDrive: homeDraft.auto === 'auto', unit: homeDraft.unit });
+  Object.assign(state, { weather: homeDraft.weather, track: homeDraft.track, autoDrive: settings.auto === 'Автополоса', unit: settings.units === 'mph' ? 'mph' : 'kmh' });
   applyEnvironmentSettings();
   if (homeScreenEl) homeScreenEl.classList.add('hidden');
   await safeAudioInit();
@@ -177,6 +251,10 @@ on(btnMoreEl, 'pointerdown', (e) => { e.preventDefault(); if (menuExtraEl) menuE
 function showSoon() { showTempHint('Скоро'); }
 on($('btn-camera'), 'pointerdown', (e) => { e.preventDefault(); showSoon(); });
 on($('btn-pause'), 'pointerdown', (e) => { e.preventDefault(); showSoon(); });
+
+async function safeAudioInit() {
+  try { await initEngineAudio(); } catch (e) { console.warn('Звук не инициализирован', e); }
+}
 
 const pedalUI = {
   clutch: { track: document.querySelector('#pedal-clutch .pedal-track'), fill: $('fill-clutch'), cap: $('cap-clutch') },
@@ -208,7 +286,6 @@ const gearNodes = Array.from(document.querySelectorAll('.gear-node'));
 let tempHintTimer = 0, tempHintText = '', tempHintWarn = false;
 function showTempHint(text, warn = false) { tempHintText = text; tempHintWarn = warn; tempHintTimer = 2.2; }
 
-// Переключение: любая передача и N требуют выжатого сцепления, плюс короткая пауза
 function setGear(g) {
   if (g === state.gear) return;
   if (state.shiftTimer > 0) return;
@@ -222,7 +299,6 @@ function setGear(g) {
   gearNodes.forEach((n) => n.classList.toggle('active', n.dataset.gear === g));
 }
 
-// Рычаг пальцем: ручка следует за пальцем, передача включается только при попадании в ячейку
 let shifterPtr = null;
 const SHIFTER_HIT_R = 22;
 
@@ -292,7 +368,6 @@ function syncEngineAndBrakeButtons() {
   setClass(btnSoundEl, 'active-orange', !audioOn);
   setText(btnSoundEl, audioOn ? 'ЗВУК' : 'ТИХО');
 }
-syncEngineAndBrakeButtons();
 requestAnimationFrame(() => snapKnobToGear(state.gear));
 
 on(btnStartEl, 'pointerdown', async (e) => {
@@ -304,11 +379,20 @@ on(btnStartEl, 'pointerdown', async (e) => {
   syncEngineAndBrakeButtons();
 });
 on(btnHandbrakeEl, 'pointerdown', (e) => { e.preventDefault(); state.handbrake = !state.handbrake; syncEngineAndBrakeButtons(); });
-on(btnAutoDriveEl, 'pointerdown', (e) => { e.preventDefault(); state.autoDrive = !state.autoDrive; syncEngineAndBrakeButtons(); });
+on(btnAutoDriveEl, 'pointerdown', (e) => {
+  e.preventDefault();
+  state.autoDrive = !state.autoDrive;
+  settings.auto = state.autoDrive ? 'Автополоса' : 'Ручное';
+  saveSettings();
+  applySettings();
+});
 on(btnSoundEl, 'pointerdown', async (e) => {
   e.preventDefault(); await safeAudioInit();
-  setEngineSoundEnabled(!getEngineAudio().enabled);
-  syncEngineAndBrakeButtons();
+  const on2 = !getEngineAudio().enabled;
+  setEngineSoundEnabled(on2);
+  settings.sound = on2 ? 'Вкл' : 'Выкл';
+  saveSettings();
+  applySettings();
 });
 on(btnResetEl, 'pointerdown', (e) => {
   e.preventDefault();
@@ -326,11 +410,14 @@ function applySteerMode() {
   if (wheelOverlay) wheelOverlay.classList.toggle('visible', isWheel);
   setText(btnSteerModeEl, isWheel ? 'РУЛЬ' : 'КНОПКИ');
 }
+state.steerMode = settings.steer === 'КНОПКИ' ? 'buttons' : 'wheel';
 applySteerMode();
 
 on(btnSteerModeEl, 'pointerdown', (e) => {
   e.preventDefault();
   state.steerMode = state.steerMode === 'buttons' ? 'wheel' : 'buttons';
+  settings.steer = state.steerMode === 'buttons' ? 'КНОПКИ' : 'РУЛЬ';
+  saveSettings();
   applySteerMode();
 });
 
@@ -379,7 +466,7 @@ function stepPhysics(dt) {
   }
 
   const wheelVisualRot = (state.steerAngle / maxSteerRad) * THREE.MathUtils.degToRad(380);
-  applyWheelSpin(cabinWheelPivot, wheelVisualRot); // вокруг оси ступицы руля, см. cabin.js
+  cabinWheelPivot.rotation.z = wheelVisualRot;
   if (wheelOverlay) wheelOverlay.style.transform = `rotate(${-THREE.MathUtils.radToDeg(wheelVisualRot)}deg)`;
 
   const clutchPos = pedals.clutch;
@@ -510,10 +597,15 @@ function animate(now) {
   lastTime = now;
   stepPhysics(dt);
   renderer.render(scene, cabinCam);
-  rearRenderer.render(scene, rearCam);
-  leftRenderer.render(scene, leftCam);
+  if (currentQuality().mirrors) {
+    rearRenderer.render(scene, rearCam);
+    leftRenderer.render(scene, leftCam);
+  }
   requestAnimationFrame(animate);
 }
+
+// Старт: применяем сохранённые настройки
+applySettings();
 requestAnimationFrame(animate);
 
 window.addEventListener('resize', () => {

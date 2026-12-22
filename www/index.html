@@ -51,23 +51,21 @@
   .hud{position:absolute;inset:0;pointer-events:none}
   .hud > *{pointer-events:auto}
 
-  /* Кнопки в стиле референса: тёмные скруглённые, без эмодзи */
   .hbtn{height:48px;min-width:56px;padding:0 12px;border-radius:12px;
-    border:1px solid rgba(148,163,184,.25);background:linear-gradient(180deg,#263246,#161f2e);
-    color:#e2e8f0;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
+    border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);
+    color:#e5e7eb;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
     display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-  .hbtn.active-green{border-color:var(--green);color:#86efac;background:linear-gradient(180deg,#14532d,#0f3d20)}
+  .hbtn.active-green{border-color:var(--green);color:#86efac;background:linear-gradient(180deg,#1f5a34,#143d24)}
   .hbtn.active-orange{border-color:#f97316;color:#fdba74;background:linear-gradient(180deg,#7c2d12,#5a200c)}
-  .hbtn.active-blue{border-color:#3b82f6;background:#1e3a8a}
+  .hbtn.active-blue{border-color:#60a5fa;background:linear-gradient(180deg,#3b5a8a,#2a4068)}
   .hbtn.pressed{transform:scale(.95)}
 
-  /* CSS-иконки */
-  .ico-cam{width:22px;height:16px;border:2px solid currentColor;border-radius:4px;position:relative}
-  .ico-cam::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;border:2px solid currentColor;border-radius:50%;transform:translate(-50%,-50%)}
   .ico-pause{width:16px;height:16px;position:relative}
   .ico-pause::before,.ico-pause::after{content:"";position:absolute;top:0;width:5px;height:16px;background:currentColor;border-radius:1px}
   .ico-pause::before{left:1px}
   .ico-pause::after{right:1px}
+  .ico-cam{width:22px;height:16px;border:2px solid currentColor;border-radius:4px;position:relative}
+  .ico-cam::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;border:2px solid currentColor;border-radius:50%;transform:translate(-50%,-50%)}
   .ico-wheel{width:20px;height:20px;border:3px solid currentColor;border-radius:50%;position:relative}
   .ico-wheel::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;background:currentColor;border-radius:50%;transform:translate(-50%,-50%)}
   .ico-dots{display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:-7px 0 0 currentColor,7px 0 0 currentColor}
@@ -86,7 +84,6 @@
   .badge{position:absolute;top:calc(110px + env(safe-area-inset-top));right:10px;background:#b45309;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800}
   .badge.hidden{display:none}
 
-  /* Блок скорости: квадрат передачи по центру, как в референсе */
   .speed-box{position:absolute;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);
     background:rgba(20,26,38,.9);border:1px solid rgba(148,163,184,.25);border-radius:14px;padding:8px 14px;min-width:200px}
   .speed-row{display:flex;align-items:center;gap:12px}
@@ -103,7 +100,6 @@
   #hit-border{position:absolute;inset:0;border:6px solid rgba(239,68,68,0);pointer-events:none}
   #hit-border.active{border-color:rgba(239,68,68,.7)}
 
-  /* Педали */
   .pedal{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));width:76px;height:190px;
     display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:800}
   #pedal-clutch{left:10px;color:var(--gold)}
@@ -115,11 +111,11 @@
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
-  /* H-коробка на 5 передач + R, N в центре */
-  .shifter{position:absolute;right:120px;bottom:calc(10px + env(safe-area-inset-bottom));width:130px;height:170px;
-    background:rgba(10,15,28,.88);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
+  /* H-коробка: правый верхний угол */
+  .shifter{position:absolute;top:calc(110px + env(safe-area-inset-top));right:10px;width:150px;height:190px;
+    background:rgba(10,15,28,.9);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
   .gear-node{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
-    display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#cbd5e1}
+    display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#cbd5e1;pointer-events:none}
   .gear-node[data-gear="1"]{left:25%;top:24%}
   .gear-node[data-gear="3"]{left:50%;top:24%}
   .gear-node[data-gear="5"]{left:75%;top:24%}
@@ -127,11 +123,14 @@
   .gear-node[data-gear="2"]{left:25%;top:76%}
   .gear-node[data-gear="4"]{left:50%;top:76%}
   .gear-node[data-gear="R"]{left:75%;top:76%;color:#f87171}
-  .gear-node.active{background:var(--gold);color:#000;border-color:var(--gold)}
-  .gear-node[data-gear="N"].active{background:#38bdf8;color:#000;border-color:#38bdf8}
+  .gear-node.active{background:#38bdf8;color:#000;border-color:#38bdf8}
+  /* Ручка рычага: следует за пальцем */
+  #shifter-knob{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#e2e8f0,#64748b);border:2px solid #0f172a;
+    box-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;will-change:transform}
 
   .steer-buttons{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px}
-  .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(148,163,184,.25);background:linear-gradient(180deg,#263246,#161f2e);color:#e2e8f0;font-size:20px;font-family:inherit}
+  .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);color:#e5e7eb;font-size:20px;font-family:inherit}
   .steer-btn.pressed{background:rgba(250,204,21,.4)}
   #wheel-overlay{position:absolute;left:50%;bottom:20px;width:180px;height:180px;margin-left:-90px;border-radius:50%;display:none}
   #wheel-overlay.visible{display:block}
@@ -297,6 +296,7 @@
       <div class="gear-node" data-gear="2">2</div>
       <div class="gear-node" data-gear="4">4</div>
       <div class="gear-node" data-gear="R">R</div>
+      <div id="shifter-knob"></div>
     </div>
 
     <div class="steer-buttons" id="steer-buttons" style="display:none">

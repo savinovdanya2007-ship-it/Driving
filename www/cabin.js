@@ -40,6 +40,17 @@ function loadModel() {
   return loadPromise;
 }
 
+// Ищем руль по точному имени из модели, а если его нет, по части имени
+function findSteeringWheel(scene) {
+  let wheel = scene.getObjectByName('Steering wheel_8');
+  if (wheel) return wheel;
+  let found = null;
+  scene.traverse((o) => {
+    if (!found && o.name && o.name.toLowerCase().includes('steering')) found = o;
+  });
+  return found;
+}
+
 // Возвращает группу кабины 2107. Модель добавляется, когда загрузится.
 export function buildCabin(wheelPivot) {
   const cabin = new THREE.Group();
@@ -48,9 +59,8 @@ export function buildCabin(wheelPivot) {
   loadModel().then((scene) => {
     if (!scene) return;
     cabin.clear();
-    // Поворот модели, чтобы её перёд совпал с направлением движения в игре
     scene.rotation.y = MODEL_YAW;
-    const wheelMesh = scene.getObjectByName('steering_wheel');
+    const wheelMesh = findSteeringWheel(scene);
     if (wheelMesh && wheelPivot) {
       wheelPivot.clear();
       wheelPivot.position.copy(WHEEL_OFFSET);
@@ -59,6 +69,8 @@ export function buildCabin(wheelPivot) {
       wheelMesh.position.set(0, 0, 0);
       wheelPivot.add(wheelMesh);
       cabin.add(wheelPivot);
+    } else {
+      showCabinInfo('Руль в модели не найден', true);
     }
     scene.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     cabin.add(scene);

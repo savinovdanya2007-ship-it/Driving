@@ -41,6 +41,15 @@
   .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200}
   .toast.show{opacity:1}
 
+  /* Строки настроек */
+  .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line);font-size:15px}
+  .set-row:last-child{border-bottom:none}
+  .set-val{min-width:110px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
+  .set-val.on{border-color:var(--accent);color:#ece3c8}
+  .upd-entry{padding:12px 4px;border-bottom:1px solid var(--line)}
+  .upd-ver{font-size:15px;font-weight:700;color:var(--accent);margin-bottom:6px}
+  .upd-list{font-size:13px;color:var(--text);line-height:1.5;padding-left:16px}
+
   /* ---------- ИГРА ---------- */
   #game-root{position:fixed;inset:0;background:#000;z-index:1}
   #scene-container{position:absolute;inset:0}
@@ -111,7 +120,6 @@
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
-  /* H-коробка: правый верхний угол, выше и ниже по высоте, чтобы не налезать на педали */
   .shifter{position:absolute;top:calc(70px + env(safe-area-inset-top));right:10px;width:140px;height:150px;
     background:rgba(10,15,28,.9);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
   .gear-node{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
@@ -132,7 +140,6 @@
   .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);color:#e5e7eb;font-size:20px;font-family:inherit}
   .steer-btn.pressed{background:rgba(250,204,21,.4)}
 
-  /* Джойстик режима «РУЛЬ»: виден только когда включён режим РУЛЬ */
   #wheel-overlay{position:absolute;left:50%;bottom:14px;width:150px;height:150px;margin-left:-75px;
     border-radius:50%;border:4px solid rgba(226,232,240,.7);background:rgba(15,23,42,.55);
     display:none;pointer-events:auto;touch-action:none}
@@ -161,6 +168,48 @@
       <button class="btn" type="button" id="btn-maps">Карты</button>
     </div>
     <button type="button" class="btn primary" id="btn-launch-game">ПОЕХАЛИ</button>
+  </div>
+</div>
+
+<!-- НАСТРОЙКИ -->
+<div class="screen hidden" id="settings-screen">
+  <header class="topbar">
+    <button class="icon-btn" type="button" data-back="home-screen" aria-label="Назад">←</button>
+    <div class="title">НАСТРОЙКИ</div>
+  </header>
+  <div class="sub">
+    <div class="panel">
+      <div class="set-row"><span>Звук</span><button class="set-val" type="button" id="set-sound">Вкл</button></div>
+      <div class="set-row"><span>Единицы</span><button class="set-val" type="button" id="set-units">км/ч</button></div>
+      <div class="set-row"><span>Управление</span><button class="set-val" type="button" id="set-steer">РУЛЬ</button></div>
+      <div class="set-row"><span>Режим</span><button class="set-val" type="button" id="set-auto">Ручное</button></div>
+      <div class="set-row"><span>Графика</span><button class="set-val" type="button" id="set-quality">Среднее</button></div>
+      <div class="set-row"><span>Деревья</span><button class="set-val" type="button" id="set-trees">Вкл</button></div>
+    </div>
+    <div class="actions">
+      <button class="btn" type="button" id="btn-whats-new">Что нового</button>
+      <button class="btn" type="button" id="btn-check-update">Проверить обновление</button>
+    </div>
+  </div>
+</div>
+
+<!-- ЧТО НОВОГО -->
+<div class="screen hidden" id="news-screen">
+  <header class="topbar">
+    <button class="icon-btn" type="button" data-back="settings-screen" aria-label="Назад">←</button>
+    <div class="title">ЧТО НОВОГО</div>
+  </header>
+  <div class="panel" id="news-list">
+    <div class="upd-entry">
+      <div class="upd-ver">Версия 1.5</div>
+      <ul class="upd-list">
+        <li>Руль в кабине и джойстик режима «РУЛЬ»</li>
+        <li>Рычаг передач: перетаскивание пальцем</li>
+        <li>Нейтраль и передачи только с выжатым сцеплением</li>
+        <li>Коробка в правом верхнем углу, кнопки в новом стиле</li>
+        <li>Экран настроек</li>
+      </ul>
+    </div>
   </div>
 </div>
 
@@ -321,6 +370,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+const APP_VERSION = '1.5';
+
 const $ = (id) => document.getElementById(id);
 const toastEl = $('toast');
 function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => toastEl.classList.remove('show'), 1400); }
@@ -329,7 +380,28 @@ function showScreen(id){ document.querySelectorAll('.screen').forEach(s => s.cla
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.back)));
 $('btn-garage').addEventListener('click', () => showScreen('garage-screen'));
 $('btn-maps').addEventListener('click', () => showScreen('maps-screen'));
-$('btn-settings').addEventListener('click', () => toast('Скоро'));
+$('btn-settings').addEventListener('click', () => showScreen('settings-screen'));
+$('btn-whats-new').addEventListener('click', () => showScreen('news-screen'));
+$('btn-check-update').addEventListener('click', () => toast(`Версия ${APP_VERSION} · у вас последняя`));
+
+// Строки настроек: пока только переключение подписи, логика применения будет в game.js
+const settingCycles = {
+  'set-sound': ['Вкл', 'Выкл'],
+  'set-units': ['км/ч', 'mph'],
+  'set-steer': ['РУЛЬ', 'КНОПКИ'],
+  'set-auto': ['Ручное', 'Автополоса'],
+  'set-quality': ['Низкое', 'Среднее', 'Высокое'],
+  'set-trees': ['Вкл', 'Выкл']
+};
+Object.keys(settingCycles).forEach((id) => {
+  const btn = $(id);
+  btn.addEventListener('click', () => {
+    const list = settingCycles[id];
+    const i = (list.indexOf(btn.textContent.trim()) + 1) % list.length;
+    btn.textContent = list[i];
+    btn.classList.toggle('on', i !== 0);
+  });
+});
 
 document.querySelectorAll('[data-map]').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.map !== 'range') { toast('Скоро'); return; }

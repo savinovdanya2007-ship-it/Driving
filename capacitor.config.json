@@ -1,5 +1,9 @@
 {
   "appId": "com.example.drivingsim3d",
   "appName": "Driving Sim 3D",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "url": "https://savinovdanya2007-ship-it.github.io/Driving/",
+    "cleartext": false
+  }
 }

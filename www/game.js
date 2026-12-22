@@ -129,7 +129,6 @@ const CLUTCH_SHIFT_MIN = 0.70;
 const SHIFT_PAUSE = 0.4;
 
 const homeScreenEl = $('home-screen');
-const homeSelectedLabelEl = $('home-selected-label');
 const statCarEl = $('stat-car'), topGearEl = $('top-gear');
 const topSpeedEl = $('top-speed'), topUnitEl = $('top-unit');
 const statDistEl = $('stat-dist'), statNoStallEl = $('stat-nostall');
@@ -209,12 +208,12 @@ const gearNodes = Array.from(document.querySelectorAll('.gear-node'));
 let tempHintTimer = 0, tempHintText = '', tempHintWarn = false;
 function showTempHint(text, warn = false) { tempHintText = text; tempHintWarn = warn; tempHintTimer = 2.2; }
 
-// Переключение: при работающем моторе нужно выжатое сцепление, плюс короткая пауза
+// Переключение: любая передача и N требуют выжатого сцепления, плюс короткая пауза
 function setGear(g) {
   if (g === state.gear) return;
   if (state.shiftTimer > 0) return;
-  if (state.engineRunning && pedals.clutch < CLUTCH_SHIFT_MIN) {
-    showTempHint('Выжми сцепление перед переключением передачи!', true);
+  if (pedals.clutch < CLUTCH_SHIFT_MIN) {
+    showTempHint('Выжми сцепление, чтобы переключить передачу!', true);
     return;
   }
   state.gear = g;
@@ -225,7 +224,6 @@ function setGear(g) {
 
 // Рычаг пальцем: ручка следует за пальцем, передача включается только при попадании в ячейку
 let shifterPtr = null;
-let knobX = 0, knobY = 0;
 const SHIFTER_HIT_R = 22;
 
 function nodeCenterInShifter(node) {
@@ -234,8 +232,7 @@ function nodeCenterInShifter(node) {
   return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2 };
 }
 function moveKnob(x, y) {
-  knobX = x; knobY = y;
-  if (shifterKnob) shifterKnob.style.transform = `translate(${x - 14}px, ${y - 14}px)`;
+  if (shifterKnob) shifterKnob.style.transform = `translate(${x - 12}px, ${y - 12}px)`;
 }
 function gearAtPoint(x, y) {
   let best = null, bd = SHIFTER_HIT_R;
@@ -246,8 +243,8 @@ function gearAtPoint(x, y) {
   }
   return best;
 }
-function resetKnobToNeutral() {
-  const n = gearNodes.find((g) => g.dataset.gear === 'N');
+function snapKnobToGear(g) {
+  const n = gearNodes.find((x) => x.dataset.gear === g);
   if (n) { const c = nodeCenterInShifter(n); moveKnob(c.x, c.y); }
 }
 function localPoint(e) {
@@ -272,24 +269,16 @@ on(hShifter, 'pointerup', (e) => {
   shifterPtr = null;
   const p = localPoint(e);
   const node = gearAtPoint(p.x, p.y);
+  const before = state.gear;
   if (node) {
     const target = node.dataset.gear;
-    const before = state.gear;
     setGear(target);
-    if (state.gear !== target) {
-      // Не вошли в ячейку или сцепление не выжато: ручка возвращается к текущей передаче
-      const cur = gearNodes.find((g) => g.dataset.gear === before);
-      if (cur) { const c = nodeCenterInShifter(cur); moveKnob(c.x, c.y); }
-    } else {
-      const c = nodeCenterInShifter(node);
-      moveKnob(c.x, c.y);
-    }
+    snapKnobToGear(state.gear === target ? target : before);
   } else {
-    const cur = gearNodes.find((g) => g.dataset.gear === state.gear);
-    if (cur) { const c = nodeCenterInShifter(cur); moveKnob(c.x, c.y); }
+    snapKnobToGear(before);
   }
 });
-on(hShifter, 'pointercancel', () => { shifterPtr = null; resetKnobToNeutral(); });
+on(hShifter, 'pointercancel', () => { shifterPtr = null; snapKnobToGear(state.gear); });
 
 function syncEngineAndBrakeButtons() {
   const audioOn = getEngineAudio().enabled;
@@ -304,7 +293,7 @@ function syncEngineAndBrakeButtons() {
   setText(btnSoundEl, audioOn ? 'ЗВУК' : 'ТИХО');
 }
 syncEngineAndBrakeButtons();
-requestAnimationFrame(() => resetKnobToNeutral());
+requestAnimationFrame(() => snapKnobToGear(state.gear));
 
 on(btnStartEl, 'pointerdown', async (e) => {
   e.preventDefault(); await safeAudioInit();
@@ -325,8 +314,9 @@ on(btnResetEl, 'pointerdown', (e) => {
   e.preventDefault();
   const spec = CAR_SPECS.vaz2107;
   Object.assign(state, { x: -2.1, z: 55, yaw: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false, rpm: spec.idleRpm, handbrake: true, gear: 'N', shiftTimer: 0 });
-  setGear('N');
-  resetKnobToNeutral();
+  setText(topGearEl, 'N');
+  gearNodes.forEach((n) => n.classList.toggle('active', n.dataset.gear === 'N'));
+  snapKnobToGear('N');
   syncEngineAndBrakeButtons();
 });
 
@@ -532,5 +522,5 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   syncMirrorSizes();
   ['clutch', 'brake', 'gas'].forEach(renderPedalVisual);
-  resetKnobToNeutral();
+  snapKnobToGear(state.gear);
 });

@@ -10,13 +10,46 @@ on:
       - 'capacitor.config.json'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
+  sync-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync www to docs
+        run: |
+          set -euo pipefail
+          rm -rf docs
+          mkdir -p docs
+          cp -r www/. docs/
+          echo "OK: www скопирован в docs"
+
+      - name: Commit docs
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          if git diff --cached --quiet; then
+            echo "Изменений в docs нет"
+          else
+            git commit -m "Sync www to docs for GitHub Pages"
+            git push
+          fi
+
   build:
+    needs: sync-pages
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

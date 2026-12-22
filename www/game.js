@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildCabin } from './cabin.js';
+import { buildCabin, applyWheelSpin } from './cabin.js';
 import { initEngineAudio, updateEngineAudio, setEngineSoundEnabled, getEngineAudio } from './engine-audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -379,7 +379,7 @@ function stepPhysics(dt) {
   }
 
   const wheelVisualRot = (state.steerAngle / maxSteerRad) * THREE.MathUtils.degToRad(380);
-  cabinWheelPivot.rotation.z = wheelVisualRot;
+  applyWheelSpin(cabinWheelPivot, wheelVisualRot); // вокруг оси ступицы руля, см. cabin.js
   if (wheelOverlay) wheelOverlay.style.transform = `rotate(${-THREE.MathUtils.radToDeg(wheelVisualRot)}deg)`;
 
   const clutchPos = pedals.clutch;

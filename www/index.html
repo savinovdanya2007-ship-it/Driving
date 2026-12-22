@@ -111,28 +111,31 @@
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
-  /* H-коробка: правый верхний угол */
-  .shifter{position:absolute;top:calc(110px + env(safe-area-inset-top));right:10px;width:150px;height:190px;
+  /* H-коробка: правый верхний угол, выше и ниже по высоте, чтобы не налезать на педали */
+  .shifter{position:absolute;top:calc(70px + env(safe-area-inset-top));right:10px;width:140px;height:150px;
     background:rgba(10,15,28,.9);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
-  .gear-node{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
-    display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#cbd5e1;pointer-events:none}
+  .gear-node{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#cbd5e1;pointer-events:none}
   .gear-node[data-gear="1"]{left:25%;top:24%}
   .gear-node[data-gear="3"]{left:50%;top:24%}
   .gear-node[data-gear="5"]{left:75%;top:24%}
-  .gear-node[data-gear="N"]{left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;background:#1e293b;border:2px solid #38bdf8;color:#38bdf8}
+  .gear-node[data-gear="N"]{left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;background:#1e293b;border:2px solid #38bdf8;color:#38bdf8}
   .gear-node[data-gear="2"]{left:25%;top:76%}
   .gear-node[data-gear="4"]{left:50%;top:76%}
   .gear-node[data-gear="R"]{left:75%;top:76%;color:#f87171}
   .gear-node.active{background:#38bdf8;color:#000;border-color:#38bdf8}
-  /* Ручка рычага: следует за пальцем */
-  #shifter-knob{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;
+  #shifter-knob{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;
     background:radial-gradient(circle at 35% 35%,#e2e8f0,#64748b);border:2px solid #0f172a;
     box-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;will-change:transform}
 
   .steer-buttons{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px}
   .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);color:#e5e7eb;font-size:20px;font-family:inherit}
   .steer-btn.pressed{background:rgba(250,204,21,.4)}
-  #wheel-overlay{position:absolute;left:50%;bottom:20px;width:180px;height:180px;margin-left:-90px;border-radius:50%;display:none}
+
+  /* Джойстик режима «РУЛЬ»: виден только когда включён режим РУЛЬ */
+  #wheel-overlay{position:absolute;left:50%;bottom:14px;width:150px;height:150px;margin-left:-75px;
+    border-radius:50%;border:4px solid rgba(226,232,240,.7);background:rgba(15,23,42,.55);
+    display:none;pointer-events:auto;touch-action:none}
   #wheel-overlay.visible{display:block}
 </style>
 </head>

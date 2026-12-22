@@ -141,6 +141,7 @@ const btnMoreEl = $('btn-more'), menuExtraEl = $('menu-extra');
 const rpmFillEl = $('rpm-fill');
 const hitBorderEl = $('hit-border');
 const hShifter = $('h-shifter');
+const shifterKnob = $('shifter-knob');
 const steerButtonsWrap = $('steer-buttons'), wheelOverlay = $('wheel-overlay');
 
 const homeDraft = { carId: 'vaz2107', track: 'range', weather: 'clear-day', auto: 'manual', unit: 'kmh' };
@@ -221,19 +222,74 @@ function setGear(g) {
   setText(topGearEl, g);
   gearNodes.forEach((n) => n.classList.toggle('active', n.dataset.gear === g));
 }
+
+// Рычаг пальцем: ручка следует за пальцем, передача включается только при попадании в ячейку
 let shifterPtr = null;
-const pickGear = (x, y) => {
-  let best = null, bd = 42;
+let knobX = 0, knobY = 0;
+const SHIFTER_HIT_R = 22;
+
+function nodeCenterInShifter(node) {
+  const box = hShifter.getBoundingClientRect();
+  const r = node.getBoundingClientRect();
+  return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2 };
+}
+function moveKnob(x, y) {
+  knobX = x; knobY = y;
+  if (shifterKnob) shifterKnob.style.transform = `translate(${x - 14}px, ${y - 14}px)`;
+}
+function gearAtPoint(x, y) {
+  let best = null, bd = SHIFTER_HIT_R;
   for (const n of gearNodes) {
-    const r = n.getBoundingClientRect();
-    const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
-    if (d < bd) { bd = d; best = n.dataset.gear; }
+    const c = nodeCenterInShifter(n);
+    const d = Math.hypot(x - c.x, y - c.y);
+    if (d < bd) { bd = d; best = n; }
   }
-  if (best) setGear(best);
-};
-on(hShifter, 'pointerdown', (e) => { e.preventDefault(); shifterPtr = e.pointerId; hShifter.setPointerCapture(shifterPtr); pickGear(e.clientX, e.clientY); });
-on(hShifter, 'pointermove', (e) => { if (e.pointerId === shifterPtr) pickGear(e.clientX, e.clientY); });
-on(hShifter, 'pointerup', (e) => { if (e.pointerId === shifterPtr) shifterPtr = null; });
+  return best;
+}
+function resetKnobToNeutral() {
+  const n = gearNodes.find((g) => g.dataset.gear === 'N');
+  if (n) { const c = nodeCenterInShifter(n); moveKnob(c.x, c.y); }
+}
+function localPoint(e) {
+  const box = hShifter.getBoundingClientRect();
+  return { x: e.clientX - box.left, y: e.clientY - box.top };
+}
+
+on(hShifter, 'pointerdown', (e) => {
+  e.preventDefault();
+  shifterPtr = e.pointerId;
+  hShifter.setPointerCapture(shifterPtr);
+  const p = localPoint(e);
+  moveKnob(p.x, p.y);
+});
+on(hShifter, 'pointermove', (e) => {
+  if (e.pointerId !== shifterPtr) return;
+  const p = localPoint(e);
+  moveKnob(p.x, p.y);
+});
+on(hShifter, 'pointerup', (e) => {
+  if (e.pointerId !== shifterPtr) return;
+  shifterPtr = null;
+  const p = localPoint(e);
+  const node = gearAtPoint(p.x, p.y);
+  if (node) {
+    const target = node.dataset.gear;
+    const before = state.gear;
+    setGear(target);
+    if (state.gear !== target) {
+      // Не вошли в ячейку или сцепление не выжато: ручка возвращается к текущей передаче
+      const cur = gearNodes.find((g) => g.dataset.gear === before);
+      if (cur) { const c = nodeCenterInShifter(cur); moveKnob(c.x, c.y); }
+    } else {
+      const c = nodeCenterInShifter(node);
+      moveKnob(c.x, c.y);
+    }
+  } else {
+    const cur = gearNodes.find((g) => g.dataset.gear === state.gear);
+    if (cur) { const c = nodeCenterInShifter(cur); moveKnob(c.x, c.y); }
+  }
+});
+on(hShifter, 'pointercancel', () => { shifterPtr = null; resetKnobToNeutral(); });
 
 function syncEngineAndBrakeButtons() {
   const audioOn = getEngineAudio().enabled;
@@ -248,6 +304,7 @@ function syncEngineAndBrakeButtons() {
   setText(btnSoundEl, audioOn ? 'ЗВУК' : 'ТИХО');
 }
 syncEngineAndBrakeButtons();
+requestAnimationFrame(() => resetKnobToNeutral());
 
 on(btnStartEl, 'pointerdown', async (e) => {
   e.preventDefault(); await safeAudioInit();
@@ -269,6 +326,7 @@ on(btnResetEl, 'pointerdown', (e) => {
   const spec = CAR_SPECS.vaz2107;
   Object.assign(state, { x: -2.1, z: 55, yaw: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false, rpm: spec.idleRpm, handbrake: true, gear: 'N', shiftTimer: 0 });
   setGear('N');
+  resetKnobToNeutral();
   syncEngineAndBrakeButtons();
 });
 
@@ -334,7 +392,6 @@ function stepPhysics(dt) {
   cabinWheelPivot.rotation.z = wheelVisualRot;
   if (wheelOverlay) wheelOverlay.style.transform = `rotate(${-THREE.MathUtils.radToDeg(wheelVisualRot)}deg)`;
 
-  // Сцепление: полное включение ниже 30% хода, полное выключение выше 50%
   const clutchPos = pedals.clutch;
   let engagement = 0;
   if (clutchPos <= CLUTCH_BITE_START) engagement = 1;
@@ -342,7 +399,6 @@ function stepPhysics(dt) {
     const t = (CLUTCH_BITE_END - clutchPos) / (CLUTCH_BITE_END - CLUTCH_BITE_START);
     engagement = t * t * (3 - 2 * t);
   }
-  // Во время паузы переключения передача не подключена
   const shifting = state.shiftTimer > 0;
   const effEngagement = shifting ? 0 : engagement;
 
@@ -425,7 +481,6 @@ function stepPhysics(dt) {
 
   car.position.set(state.x, 0, state.z);
   car.rotation.y = state.yaw;
-  // Камера выше: глаза водителя примерно на 1.12 м
   cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, 1.12, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
   cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, 1.02, state.z - 0.30 * nRightZ + nFwdZ * 24);
 
@@ -477,4 +532,5 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   syncMirrorSizes();
   ['clutch', 'brake', 'gas'].forEach(renderPedalVisual);
+  resetKnobToNeutral();
 });

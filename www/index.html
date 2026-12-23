@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.6, maximum-scale=1.6, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ВАЗ Симулятор</title>
 <style>
   :root{ --bg:#000; --panel:#111; --panel2:#1a1a1a; --line:rgba(255,255,255,.08); --text:#e5e5e5; --muted:#8a8a8a; --accent:#b39a5c; --gold:#facc15; --red:#ef4444; --green:#22c55e; }
@@ -28,7 +28,6 @@
   .actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
   .row2{display:flex;gap:8px}
   .btn{flex:1;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
-  .btn .ico-btn{font-size:16px;opacity:.85}
   .ico-img{width:20px;height:20px;flex:0 0 20px}
   .btn.primary{min-height:58px;background:#1f1f1f;border-color:#3a3a3a;color:#f2f2f2;font-size:17px;font-weight:700;letter-spacing:.06em}
   .sub{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
@@ -45,14 +44,15 @@
   .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200;white-space:nowrap}
   .toast.show{opacity:1}
 
-  /* Плашка обновления */
+  /* Плашка обновления: с крестиком, в игре скрыта */
   #update-banner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:300;
     display:none;align-items:center;gap:10px;background:#141414;border:1px solid #3a3a3a;border-radius:12px;padding:10px 12px;font-size:14px}
   #update-banner.visible{display:flex}
   #update-banner .upd-text{flex:1}
   #update-banner button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #555;background:#222;color:#f2f2f2;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  #update-close{min-width:40px;padding:0 !important;font-size:18px !important;line-height:1}
+  body.in-game #update-banner{display:none !important}
 
-  /* Строки настроек */
   .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line);font-size:15px}
   .set-row:last-child{border-bottom:none}
   .set-val{min-width:110px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
@@ -61,7 +61,6 @@
   .upd-ver{font-size:15px;font-weight:700;color:var(--accent);margin-bottom:6px}
   .upd-list{font-size:13px;color:var(--text);line-height:1.5;padding-left:16px}
 
-  /* Затемнение под модалками */
   #modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none}
   #modal-overlay.visible{display:block}
 
@@ -82,7 +81,8 @@
   #scene-container canvas{display:block}
   .mirror{position:absolute;border:2px solid rgba(255,255,255,.25);border-radius:10px;background:#000}
   #rear-mirror{top:120px;left:50%;transform:translateX(-50%);width:min(36vw,280px);height:min(10vw,60px)}
-  #left-mirror{top:calc(50% + 40px);left:10px;width:min(24vw,160px);height:min(12vw,76px)}
+  /* Левое зеркало ниже инфо-панели и педали сцепления */
+  #left-mirror{top:calc(50% - 40px);left:auto;right:150px;width:min(22vw,150px);height:min(11vw,70px)}
   .hud{position:absolute;inset:0;pointer-events:none}
   .hud > *{pointer-events:auto}
 
@@ -108,13 +108,12 @@
 
   .hud-left{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:60%}
   .hud-right{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;gap:6px}
-  /* Меню ДОП открывается под кнопками слева, зеркало ниже */
   .menu-extra{position:absolute;top:calc(64px + env(safe-area-inset-top));left:10px;background:rgba(0,0,0,.96);
     border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;display:none;flex-direction:column;gap:6px;z-index:5}
   .menu-extra.open{display:flex}
 
-  /* 2.6: одна панель с тремя строками (вместо трёх отдельных плашек) */
-  .info-panel{position:absolute;top:calc(70px + env(safe-area-inset-top));left:10px;background:rgba(0,0,0,.8);
+  /* Инфо-панель слева под верхним рядом */
+  .info-panel{position:absolute;top:calc(64px + env(safe-area-inset-top));left:10px;background:rgba(0,0,0,.8);
     border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px 10px;font-size:12px;line-height:1.5;min-width:180px}
   .info-panel div{white-space:nowrap}
   .info-panel #stat-car{font-weight:700;color:#e5e7eb}
@@ -122,7 +121,7 @@
   .badge{position:absolute;top:calc(110px + env(safe-area-inset-top));right:10px;background:#b45309;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800}
   .badge.hidden{display:none}
 
-  /* 2.1: блок скорости справа вверху, под кнопками, не на зеркале */
+  /* Блок скорости справа под кнопками */
   .speed-box{position:absolute;right:10px;top:calc(64px + env(safe-area-inset-top));
     background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 12px;min-width:150px}
   .speed-row{display:flex;align-items:center;gap:10px}
@@ -133,7 +132,6 @@
   .rpm-bar{height:6px;margin-top:8px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden}
   #rpm-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red))}
 
-  /* 2.2: подсказка внизу над педалями, не по центру дороги */
   #hint-text{position:absolute;left:50%;bottom:calc(200px + env(safe-area-inset-bottom));transform:translateX(-50%);
     background:rgba(0,0,0,.7);padding:6px 12px;border-radius:10px;font-size:13px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
   #hint-text.warn{color:#fca5a5}
@@ -148,7 +146,6 @@
   .pedal-track{position:relative;flex:1;width:44px;background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.18);border-radius:12px;overflow:hidden;touch-action:none}
   .pedal-fill{position:absolute;left:0;right:0;bottom:0;height:0%;background:rgba(250,204,21,.35)}
   .pedal-cap{position:absolute;left:0;right:0;height:30px;bottom:2px;border-radius:8px;background:#d1d5db;border:1px solid #111}
-  /* Ручка сцепления: полоски как на ручке ползунка */
   .pedal-cap.grip::after{content:"";position:absolute;left:8px;right:8px;top:9px;height:12px;
     background:repeating-linear-gradient(180deg,#6b7280 0 2px,transparent 2px 4px)}
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
@@ -187,6 +184,7 @@
 <div id="update-banner">
   <span class="upd-text" id="update-text">Доступно обновление</span>
   <button type="button" id="btn-update">Обновить</button>
+  <button type="button" id="update-close" aria-label="Закрыть">✕</button>
 </div>
 
 <!-- ===== МЕНЮ ===== -->
@@ -348,7 +346,6 @@
       <button class="hbtn" type="button" id="btn-handbrake">(P)</button>
     </div>
 
-    <!-- 2.6: одна панель вместо трёх плашек -->
     <div class="info-panel">
       <div id="stat-car">ВАЗ-2107</div>
       <div id="stat-dist">0.0 км</div>
@@ -429,10 +426,11 @@ $('btn-settings').addEventListener('click', () => showScreen('settings-screen'))
 $('btn-whats-new').addEventListener('click', () => showScreen('news-screen'));
 $('btn-check-update').addEventListener('click', () => checkUpdate(true));
 
-// ---------- Проверка обновления через version.json на Pages ----------
+// Плашка обновления: крестик скрывает, в игре не показывается
 const bannerEl = $('update-banner');
 const updateTextEl = $('update-text');
 let remoteVersion = null;
+$('update-close').addEventListener('click', () => bannerEl.classList.remove('visible'));
 
 function isNewer(a, b) {
   const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
@@ -465,6 +463,12 @@ $('btn-update').addEventListener('click', () => {
   location.replace(url.toString());
 });
 checkUpdate(false);
+
+// В игре плашка скрыта: при ПОЕХАЛИ добавляем класс и убираем плашку
+$('btn-launch-game').addEventListener('click', () => {
+  document.body.classList.add('in-game');
+  bannerEl.classList.remove('visible');
+});
 
 const settingCycles = {
   'set-sound': ['Вкл', 'Выкл'],

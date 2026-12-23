@@ -29,6 +29,7 @@
   .row2{display:flex;gap:8px}
   .btn{flex:1;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
   .btn .ico-btn{font-size:16px;opacity:.85}
+  .ico-img{width:20px;height:20px;flex:0 0 20px}
   .btn.primary{min-height:58px;background:#1f1f1f;border-color:#3a3a3a;color:#f2f2f2;font-size:17px;font-weight:700;letter-spacing:.06em}
   .sub{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-y:auto;flex:1 1 auto;min-height:0}
@@ -204,8 +205,8 @@
 
   <div class="actions">
     <div class="row2">
-      <button class="btn" type="button" id="btn-garage"><span class="ico-btn">🚗</span>Гараж</button>
-      <button class="btn" type="button" id="btn-maps"><span class="ico-btn">🗺</span>Карты</button>
+      <button class="btn" type="button" id="btn-garage"><img class="ico-img" src="./assets/ui/garage.svg" alt="">Гараж</button>
+      <button class="btn" type="button" id="btn-maps"><img class="ico-img" src="./assets/ui/maps.svg" alt="">Карты</button>
     </div>
     <button type="button" class="btn primary" id="btn-launch-game">ПОЕХАЛИ</button>
   </div>
@@ -227,8 +228,8 @@
       <div class="set-row"><span>Деревья</span><button class="set-val" type="button" id="set-trees">Вкл</button></div>
     </div>
     <div class="actions">
-      <button class="btn" type="button" id="btn-whats-new"><span class="ico-btn">📋</span>Что нового</button>
-      <button class="btn" type="button" id="btn-check-update"><span class="ico-btn">🔄</span>Проверить обновление</button>
+      <button class="btn" type="button" id="btn-whats-new"><img class="ico-img" src="./assets/ui/news.svg" alt="">Что нового</button>
+      <button class="btn" type="button" id="btn-check-update"><img class="ico-img" src="./assets/ui/refresh.svg" alt="">Проверить обновление</button>
     </div>
   </div>
 </div>

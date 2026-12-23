@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.6, maximum-scale=1.6, user-scalable=no">
 <title>ВАЗ Симулятор</title>
 <style>
   :root{ --bg:#000; --panel:#111; --panel2:#1a1a1a; --line:rgba(255,255,255,.08); --text:#e5e5e5; --muted:#8a8a8a; --accent:#b39a5c; --gold:#facc15; --red:#ef4444; --green:#22c55e; }
@@ -10,7 +10,7 @@
   html,body{height:100%}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#000;color:var(--text);overflow:hidden;user-select:none;touch-action:none}
 
-  /* ---------- ГЛАВНОЕ МЕНЮ И ЭКРАНЫ (чёрный фон) ---------- */
+  /* ---------- ГЛАВНОЕ МЕНЮ И ЭКРАНЫ ---------- */
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;
     padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
     max-width:none;margin:0;z-index:100;background:#000}
@@ -20,12 +20,15 @@
   .topbar{display:flex;align-items:center;gap:10px;height:44px;flex:0 0 44px}
   .title{font-size:18px;font-weight:700;color:var(--accent);letter-spacing:.05em;margin-right:auto}
   .icon-btn{width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:16px;cursor:pointer;font-family:inherit}
+  .back-btn{min-width:64px;height:52px;padding:0 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--text);font-family:inherit;font-size:20px;cursor:pointer}
+  .back-btn small{font-size:11px;color:var(--muted);letter-spacing:.04em}
   .stage{position:relative;flex:1 1 auto;min-height:160px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#161616,#000 75%);border:1px solid var(--line)}
   .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .stage-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;padding:16px}
   .actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
   .row2{display:flex;gap:8px}
-  .btn{flex:1;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:15px;cursor:pointer}
+  .btn{flex:1;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .btn .ico-btn{font-size:16px;opacity:.85}
   .btn.primary{min-height:58px;background:#1f1f1f;border-color:#3a3a3a;color:#f2f2f2;font-size:17px;font-weight:700;letter-spacing:.06em}
   .sub{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-y:auto;flex:1 1 auto;min-height:0}
@@ -35,10 +38,10 @@
   .pick-btn{flex:1 1 0;min-width:80px;min-height:46px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
   .pick-btn.selected{border-color:#e5e5e5;color:#fff}
   .list{display:flex;flex-direction:column;gap:8px}
-  .list .btn{text-align:left;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+  .list .btn{text-align:left;padding:12px 14px;justify-content:space-between}
   .tag{font-size:12px;color:var(--muted)}
   #home-selected-label{font-size:13px;color:var(--accent);text-align:center}
-  .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200}
+  .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200;white-space:nowrap}
   .toast.show{opacity:1}
 
   /* Плашка обновления */
@@ -78,7 +81,7 @@
   #scene-container canvas{display:block}
   .mirror{position:absolute;border:2px solid rgba(255,255,255,.25);border-radius:10px;background:#000}
   #rear-mirror{top:120px;left:50%;transform:translateX(-50%);width:min(36vw,280px);height:min(10vw,60px)}
-  #left-mirror{top:40%;left:10px;width:min(24vw,160px);height:min(12vw,76px)}
+  #left-mirror{top:calc(50% + 40px);left:10px;width:min(24vw,160px);height:min(12vw,76px)}
   .hud{position:absolute;inset:0;pointer-events:none}
   .hud > *{pointer-events:auto}
 
@@ -86,6 +89,7 @@
     border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);
     color:#e5e7eb;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
     display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .hbtn small{font-size:10px;font-weight:600;color:#9ca3af;margin-left:2px}
   .hbtn.active-green{border-color:var(--green);color:#86efac;background:linear-gradient(180deg,#1f5a34,#143d24)}
   .hbtn.active-orange{border-color:#f97316;color:#fdba74;background:linear-gradient(180deg,#7c2d12,#5a200c)}
   .hbtn.active-blue{border-color:#60a5fa;background:linear-gradient(180deg,#3b5a8a,#2a4068)}
@@ -103,28 +107,34 @@
 
   .hud-left{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:60%}
   .hud-right{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;gap:6px}
-  .menu-extra{position:absolute;top:calc(110px + env(safe-area-inset-top));left:10px;background:rgba(0,0,0,.96);
+  /* Меню ДОП открывается под кнопками слева, зеркало ниже */
+  .menu-extra{position:absolute;top:calc(64px + env(safe-area-inset-top));left:10px;background:rgba(0,0,0,.96);
     border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;display:none;flex-direction:column;gap:6px;z-index:5}
   .menu-extra.open{display:flex}
 
-  .info-row{position:absolute;top:calc(70px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;font-size:12px;flex-wrap:wrap;max-width:60%}
-  .info-chip{background:rgba(0,0,0,.8);padding:6px 10px;border-radius:10px;white-space:nowrap}
-  .stats{position:absolute;left:10px;top:calc(110px + env(safe-area-inset-top));display:none}
+  /* 2.6: одна панель с тремя строками (вместо трёх отдельных плашек) */
+  .info-panel{position:absolute;top:calc(70px + env(safe-area-inset-top));left:10px;background:rgba(0,0,0,.8);
+    border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px 10px;font-size:12px;line-height:1.5;min-width:180px}
+  .info-panel div{white-space:nowrap}
+  .info-panel #stat-car{font-weight:700;color:#e5e7eb}
+  .stats,.info-row{display:none}
   .badge{position:absolute;top:calc(110px + env(safe-area-inset-top));right:10px;background:#b45309;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800}
   .badge.hidden{display:none}
 
-  .speed-box{position:absolute;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);
-    background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 14px;min-width:200px}
-  .speed-row{display:flex;align-items:center;gap:12px}
-  .hud-gear{min-width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:2px solid #38bdf8;border-radius:8px;
-    font-size:26px;font-weight:900;color:#38bdf8;line-height:1}
-  .hud-speed{font-size:30px;font-weight:900;line-height:1}
-  .hud-unit{font-size:13px;color:var(--muted)}
+  /* 2.1: блок скорости справа вверху, под кнопками, не на зеркале */
+  .speed-box{position:absolute;right:10px;top:calc(64px + env(safe-area-inset-top));
+    background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 12px;min-width:150px}
+  .speed-row{display:flex;align-items:center;gap:10px}
+  .hud-gear{min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:2px solid #38bdf8;border-radius:8px;
+    font-size:24px;font-weight:900;color:#38bdf8;line-height:1}
+  .hud-speed{font-size:28px;font-weight:900;line-height:1}
+  .hud-unit{font-size:12px;color:var(--muted)}
   .rpm-bar{height:6px;margin-top:8px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden}
   #rpm-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red))}
 
+  /* 2.2: подсказка внизу над педалями, не по центру дороги */
   #hint-text{position:absolute;left:50%;bottom:calc(200px + env(safe-area-inset-bottom));transform:translateX(-50%);
-    background:rgba(0,0,0,.7);padding:6px 12px;border-radius:10px;font-size:13px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+    background:rgba(0,0,0,.7);padding:6px 12px;border-radius:10px;font-size:13px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
   #hint-text.warn{color:#fca5a5}
   #hit-border{position:absolute;inset:0;border:6px solid rgba(239,68,68,0);pointer-events:none}
   #hit-border.active{border-color:rgba(239,68,68,.7)}
@@ -137,10 +147,13 @@
   .pedal-track{position:relative;flex:1;width:44px;background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.18);border-radius:12px;overflow:hidden;touch-action:none}
   .pedal-fill{position:absolute;left:0;right:0;bottom:0;height:0%;background:rgba(250,204,21,.35)}
   .pedal-cap{position:absolute;left:0;right:0;height:30px;bottom:2px;border-radius:8px;background:#d1d5db;border:1px solid #111}
+  /* Ручка сцепления: полоски как на ручке ползунка */
+  .pedal-cap.grip::after{content:"";position:absolute;left:8px;right:8px;top:9px;height:12px;
+    background:repeating-linear-gradient(180deg,#6b7280 0 2px,transparent 2px 4px)}
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
-  .shifter{position:absolute;top:calc(70px + env(safe-area-inset-top));right:10px;width:140px;height:150px;
+  .shifter{position:absolute;top:calc(64px + 110px + env(safe-area-inset-top));right:10px;width:140px;height:150px;
     background:rgba(0,0,0,.9);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
   .gear-node{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#cbd5e1;pointer-events:none}
@@ -191,8 +204,8 @@
 
   <div class="actions">
     <div class="row2">
-      <button class="btn" type="button" id="btn-garage">Гараж</button>
-      <button class="btn" type="button" id="btn-maps">Карты</button>
+      <button class="btn" type="button" id="btn-garage"><span class="ico-btn">🚗</span>Гараж</button>
+      <button class="btn" type="button" id="btn-maps"><span class="ico-btn">🗺</span>Карты</button>
     </div>
     <button type="button" class="btn primary" id="btn-launch-game">ПОЕХАЛИ</button>
   </div>
@@ -201,7 +214,7 @@
 <!-- НАСТРОЙКИ -->
 <div class="screen hidden" id="settings-screen">
   <header class="topbar">
-    <button class="icon-btn" type="button" data-back="home-screen" aria-label="Назад">←</button>
+    <button class="back-btn" type="button" data-back="home-screen" aria-label="Назад">←<small>Назад</small></button>
     <div class="title">НАСТРОЙКИ</div>
   </header>
   <div class="sub">
@@ -214,8 +227,8 @@
       <div class="set-row"><span>Деревья</span><button class="set-val" type="button" id="set-trees">Вкл</button></div>
     </div>
     <div class="actions">
-      <button class="btn" type="button" id="btn-whats-new">Что нового</button>
-      <button class="btn" type="button" id="btn-check-update">Проверить обновление</button>
+      <button class="btn" type="button" id="btn-whats-new"><span class="ico-btn">📋</span>Что нового</button>
+      <button class="btn" type="button" id="btn-check-update"><span class="ico-btn">🔄</span>Проверить обновление</button>
     </div>
   </div>
 </div>
@@ -223,7 +236,7 @@
 <!-- ЧТО НОВОГО -->
 <div class="screen hidden" id="news-screen">
   <header class="topbar">
-    <button class="icon-btn" type="button" data-back="settings-screen" aria-label="Назад">←</button>
+    <button class="back-btn" type="button" data-back="settings-screen" aria-label="Назад">←<small>Назад</small></button>
     <div class="title">ЧТО НОВОГО</div>
   </header>
   <div class="panel" id="news-list">
@@ -243,7 +256,7 @@
 <!-- КАРТЫ -->
 <div class="screen hidden" id="maps-screen">
   <header class="topbar">
-    <button class="icon-btn" type="button" data-back="home-screen" aria-label="Назад">←</button>
+    <button class="back-btn" type="button" data-back="home-screen" aria-label="Назад">←<small>Назад</small></button>
     <div class="title">КАРТЫ</div>
   </header>
   <div class="sub">
@@ -276,7 +289,7 @@
 <!-- ГАРАЖ -->
 <div class="screen hidden" id="garage-screen">
   <header class="topbar">
-    <button class="icon-btn" type="button" data-back="home-screen" aria-label="Назад">←</button>
+    <button class="back-btn" type="button" data-back="home-screen" aria-label="Назад">←<small>Назад</small></button>
     <div class="title">ГАРАЖ</div>
   </header>
   <div class="sub">
@@ -319,7 +332,7 @@
   <div class="hud">
     <div class="hud-left">
       <button class="hbtn" type="button" id="btn-home"><span class="ico-home"></span>МЕНЮ</button>
-      <button class="hbtn" type="button" id="btn-more" aria-label="Ещё"><span class="ico-dots"></span></button>
+      <button class="hbtn" type="button" id="btn-more" aria-label="Дополнительно"><span class="ico-dots"></span><small>ДОП</small></button>
       <button class="hbtn" type="button" id="btn-pause" aria-label="Пауза"><span class="ico-pause"></span></button>
       <button class="hbtn" type="button" id="btn-steer-mode"><span class="ico-wheel"></span>РУЛЬ</button>
     </div>
@@ -334,10 +347,11 @@
       <button class="hbtn" type="button" id="btn-handbrake">(P)</button>
     </div>
 
-    <div class="info-row">
-      <div class="info-chip" id="stat-car">ВАЗ-2107</div>
-      <div class="info-chip" id="stat-dist">0.0 км</div>
-      <div class="info-chip" id="stat-nostall">Без заглохания 0.0 / 10.0 км</div>
+    <!-- 2.6: одна панель вместо трёх плашек -->
+    <div class="info-panel">
+      <div id="stat-car">ВАЗ-2107</div>
+      <div id="stat-dist">0.0 км</div>
+      <div id="stat-nostall">Без заглохания 0.0 / 10.0 км</div>
     </div>
     <div class="badge hidden" id="badge-handbrake">РУЧНИК</div>
 
@@ -354,7 +368,7 @@
     <div id="hit-border"></div>
 
     <div class="pedal" id="pedal-clutch">
-      <div class="pedal-track"><div class="bite-zone"></div><div class="pedal-fill" id="fill-clutch"></div><div class="pedal-cap" id="cap-clutch"></div></div>
+      <div class="pedal-track"><div class="bite-zone"></div><div class="pedal-fill" id="fill-clutch"></div><div class="pedal-cap grip" id="cap-clutch"></div></div>
       <span>СЦЕПЛ.</span>
     </div>
     <div class="pedal" id="pedal-brake">
@@ -402,7 +416,6 @@ const $ = (id) => document.getElementById(id);
 const toastEl = $('toast');
 function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => toastEl.classList.remove('show'), 1400); }
 
-// Затемнение под модалкой
 const overlayEl = $('modal-overlay');
 function showScreen(id){
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));

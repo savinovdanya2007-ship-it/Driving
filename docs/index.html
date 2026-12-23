@@ -10,10 +10,10 @@
   html,body{height:100%}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#000;color:var(--text);overflow:hidden;user-select:none;touch-action:none}
 
-  /* ---------- ГЛАВНОЕ МЕНЮ ---------- */
+  /* ---------- ГЛАВНОЕ МЕНЮ И ЭКРАНЫ ---------- */
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;
     padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
-    max-width:900px;margin:0 auto;z-index:100;background:var(--bg)}
+    max-width:none;margin:0;z-index:100;background:var(--bg)}
   #home-screen{max-width:none;margin:0;background:var(--bg);z-index:100;
     padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
   .screen.hidden,#home-screen.hidden{display:none !important}
@@ -50,6 +50,21 @@
   .upd-ver{font-size:15px;font-weight:700;color:var(--accent);margin-bottom:6px}
   .upd-list{font-size:13px;color:var(--text);line-height:1.5;padding-left:16px}
 
+  /* Затемнение под модалками: перекрывает HUD целиком */
+  #modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none}
+  #modal-overlay.visible{display:block}
+
+  /* ---------- ГАРАЖ: чёрно-белый стиль ---------- */
+  #garage-screen{background:#111}
+  #garage-screen .title{color:#e5e5e5}
+  #garage-screen .panel{background:#1c1c1c;border-color:#333}
+  #garage-screen .pick-btn{background:#262626;border-color:#3a3a3a;color:#e5e5e5}
+  #garage-screen .pick-btn.selected{border-color:#e5e5e5;color:#fff}
+  #garage-screen .group-name{color:#8a8a8a}
+  #garage-screen .icon-btn{background:#1c1c1c;border-color:#3a3a3a;color:#cfcfcf}
+  #garage-screen .stage{background:radial-gradient(ellipse at 50% 40%,#2a2a2a,#111 75%);border-color:#333}
+  #garage-screen .btn{background:#262626;border-color:#3a3a3a;color:#e5e5e5}
+
   /* ---------- ИГРА ---------- */
   #game-root{position:fixed;inset:0;background:#000;z-index:1}
   #scene-container{position:absolute;inset:0}
@@ -73,8 +88,6 @@
   .ico-pause::before,.ico-pause::after{content:"";position:absolute;top:0;width:5px;height:16px;background:currentColor;border-radius:1px}
   .ico-pause::before{left:1px}
   .ico-pause::after{right:1px}
-  .ico-cam{width:22px;height:16px;border:2px solid currentColor;border-radius:4px;position:relative}
-  .ico-cam::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;border:2px solid currentColor;border-radius:50%;transform:translate(-50%,-50%)}
   .ico-wheel{width:20px;height:20px;border:3px solid currentColor;border-radius:50%;position:relative}
   .ico-wheel::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;background:currentColor;border-radius:50%;transform:translate(-50%,-50%)}
   .ico-dots{display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:-7px 0 0 currentColor,7px 0 0 currentColor}
@@ -147,6 +160,8 @@
 </style>
 </head>
 <body>
+
+<div id="modal-overlay"></div>
 
 <!-- ===== МЕНЮ ===== -->
 <div class="screen" id="home-screen">
@@ -253,7 +268,7 @@
     <div class="title">ГАРАЖ</div>
   </header>
   <div class="sub">
-    <div class="panel">
+    <div class="panel" style="flex:0 0 auto;overflow:visible">
       <div class="group">
         <div class="group-name">Машина</div>
         <div class="group-grid" id="home-car-grid">
@@ -293,7 +308,6 @@
     <div class="hud-left">
       <button class="hbtn" type="button" id="btn-home"><span class="ico-home"></span>МЕНЮ</button>
       <button class="hbtn" type="button" id="btn-more" aria-label="Ещё"><span class="ico-dots"></span></button>
-      <button class="hbtn" type="button" id="btn-camera" aria-label="Камера"><span class="ico-cam"></span></button>
       <button class="hbtn" type="button" id="btn-pause" aria-label="Пауза"><span class="ico-pause"></span></button>
       <button class="hbtn" type="button" id="btn-steer-mode"><span class="ico-wheel"></span>РУЛЬ</button>
     </div>
@@ -376,7 +390,12 @@ const $ = (id) => document.getElementById(id);
 const toastEl = $('toast');
 function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => toastEl.classList.remove('show'), 1400); }
 
-function showScreen(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); }
+// Затемнение под модалкой: показывается, когда открыт любой экран кроме главного
+const overlayEl = $('modal-overlay');
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
+  overlayEl.classList.toggle('visible', id !== 'home-screen');
+}
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.back)));
 $('btn-garage').addEventListener('click', () => showScreen('garage-screen'));
 $('btn-maps').addEventListener('click', () => showScreen('maps-screen'));
@@ -384,7 +403,6 @@ $('btn-settings').addEventListener('click', () => showScreen('settings-screen'))
 $('btn-whats-new').addEventListener('click', () => showScreen('news-screen'));
 $('btn-check-update').addEventListener('click', () => toast(`Версия ${APP_VERSION} · у вас последняя`));
 
-// Строки настроек: пока только переключение подписи, логика применения будет в game.js
 const settingCycles = {
   'set-sound': ['Вкл', 'Выкл'],
   'set-units': ['км/ч', 'mph'],
@@ -419,7 +437,6 @@ document.querySelectorAll('[data-map]').forEach(b => b.addEventListener('click',
   });
 });
 
-// Превью машины в меню и гараже
 function makeViewer(canvas, stageEl, errEl){
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));

@@ -5,35 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ВАЗ Симулятор</title>
 <style>
-  :root{ --bg:#0e1420; --panel:#161f2e; --panel2:#1d2839; --line:rgba(255,255,255,.07); --text:#d5dbe5; --muted:#7b8699; --accent:#b39a5c; --gold:#facc15; --red:#ef4444; --green:#22c55e; }
+  :root{ --bg:#000; --panel:#111; --panel2:#1a1a1a; --line:rgba(255,255,255,.08); --text:#e5e5e5; --muted:#8a8a8a; --accent:#b39a5c; --gold:#facc15; --red:#ef4444; --green:#22c55e; }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#000;color:var(--text);overflow:hidden;user-select:none;touch-action:none}
 
-  /* ---------- ГЛАВНОЕ МЕНЮ И ЭКРАНЫ ---------- */
+  /* ---------- ГЛАВНОЕ МЕНЮ И ЭКРАНЫ (чёрный фон) ---------- */
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;
     padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
-    max-width:none;margin:0;z-index:100;background:var(--bg)}
-  #home-screen{max-width:none;margin:0;background:var(--bg);z-index:100;
+    max-width:none;margin:0;z-index:100;background:#000}
+  #home-screen{max-width:none;margin:0;background:#000;z-index:100;
     padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
   .screen.hidden,#home-screen.hidden{display:none !important}
   .topbar{display:flex;align-items:center;gap:10px;height:44px;flex:0 0 44px}
   .title{font-size:18px;font-weight:700;color:var(--accent);letter-spacing:.05em;margin-right:auto}
   .icon-btn{width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:16px;cursor:pointer;font-family:inherit}
-  .stage{position:relative;flex:1 1 auto;min-height:160px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1a2536,#0e1420 75%);border:1px solid var(--line)}
+  .stage{position:relative;flex:1 1 auto;min-height:160px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#161616,#000 75%);border:1px solid var(--line)}
   .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .stage-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;padding:16px}
   .actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
   .row2{display:flex;gap:8px}
   .btn{flex:1;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:15px;cursor:pointer}
-  .btn.primary{min-height:58px;background:#2a3a52;border-color:#3a4f6e;color:#e6ecf5;font-size:17px;font-weight:700;letter-spacing:.06em}
+  .btn.primary{min-height:58px;background:#1f1f1f;border-color:#3a3a3a;color:#f2f2f2;font-size:17px;font-weight:700;letter-spacing:.06em}
   .sub{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-y:auto;flex:1 1 auto;min-height:0}
   .group{margin-bottom:12px}
   .group-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
   .group-grid{display:flex;gap:6px;flex-wrap:wrap}
   .pick-btn{flex:1 1 0;min-width:80px;min-height:46px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
-  .pick-btn.selected{border-color:var(--accent);color:#ece3c8}
+  .pick-btn.selected{border-color:#e5e5e5;color:#fff}
   .list{display:flex;flex-direction:column;gap:8px}
   .list .btn{text-align:left;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
   .tag{font-size:12px;color:var(--muted)}
@@ -41,29 +41,36 @@
   .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200}
   .toast.show{opacity:1}
 
+  /* Плашка обновления */
+  #update-banner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:300;
+    display:none;align-items:center;gap:10px;background:#141414;border:1px solid #3a3a3a;border-radius:12px;padding:10px 12px;font-size:14px}
+  #update-banner.visible{display:flex}
+  #update-banner .upd-text{flex:1}
+  #update-banner button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #555;background:#222;color:#f2f2f2;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+
   /* Строки настроек */
   .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line);font-size:15px}
   .set-row:last-child{border-bottom:none}
   .set-val{min-width:110px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
-  .set-val.on{border-color:var(--accent);color:#ece3c8}
+  .set-val.on{border-color:#e5e5e5;color:#fff}
   .upd-entry{padding:12px 4px;border-bottom:1px solid var(--line)}
   .upd-ver{font-size:15px;font-weight:700;color:var(--accent);margin-bottom:6px}
   .upd-list{font-size:13px;color:var(--text);line-height:1.5;padding-left:16px}
 
-  /* Затемнение под модалками: перекрывает HUD целиком */
+  /* Затемнение под модалками */
   #modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none}
   #modal-overlay.visible{display:block}
 
-  /* ---------- ГАРАЖ: чёрно-белый стиль ---------- */
-  #garage-screen{background:#111}
+  /* ---------- ГАРАЖ: чёрно-белый ---------- */
+  #garage-screen{background:#000}
   #garage-screen .title{color:#e5e5e5}
-  #garage-screen .panel{background:#1c1c1c;border-color:#333}
-  #garage-screen .pick-btn{background:#262626;border-color:#3a3a3a;color:#e5e5e5}
+  #garage-screen .panel{background:#111;border-color:#2a2a2a}
+  #garage-screen .pick-btn{background:#1a1a1a;border-color:#2e2e2e;color:#e5e5e5}
   #garage-screen .pick-btn.selected{border-color:#e5e5e5;color:#fff}
   #garage-screen .group-name{color:#8a8a8a}
-  #garage-screen .icon-btn{background:#1c1c1c;border-color:#3a3a3a;color:#cfcfcf}
-  #garage-screen .stage{background:radial-gradient(ellipse at 50% 40%,#2a2a2a,#111 75%);border-color:#333}
-  #garage-screen .btn{background:#262626;border-color:#3a3a3a;color:#e5e5e5}
+  #garage-screen .icon-btn{background:#111;border-color:#2e2e2e;color:#cfcfcf}
+  #garage-screen .stage{background:radial-gradient(ellipse at 50% 40%,#161616,#000 75%);border-color:#2a2a2a}
+  #garage-screen .btn{background:#1a1a1a;border-color:#2e2e2e;color:#e5e5e5}
 
   /* ---------- ИГРА ---------- */
   #game-root{position:fixed;inset:0;background:#000;z-index:1}
@@ -96,18 +103,18 @@
 
   .hud-left{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:60%}
   .hud-right{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;gap:6px}
-  .menu-extra{position:absolute;top:calc(110px + env(safe-area-inset-top));left:10px;background:rgba(10,15,28,.96);
+  .menu-extra{position:absolute;top:calc(110px + env(safe-area-inset-top));left:10px;background:rgba(0,0,0,.96);
     border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;display:none;flex-direction:column;gap:6px;z-index:5}
   .menu-extra.open{display:flex}
 
   .info-row{position:absolute;top:calc(70px + env(safe-area-inset-top));left:10px;display:flex;gap:6px;font-size:12px;flex-wrap:wrap;max-width:60%}
-  .info-chip{background:rgba(10,15,28,.8);padding:6px 10px;border-radius:10px;white-space:nowrap}
+  .info-chip{background:rgba(0,0,0,.8);padding:6px 10px;border-radius:10px;white-space:nowrap}
   .stats{position:absolute;left:10px;top:calc(110px + env(safe-area-inset-top));display:none}
   .badge{position:absolute;top:calc(110px + env(safe-area-inset-top));right:10px;background:#b45309;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800}
   .badge.hidden{display:none}
 
   .speed-box{position:absolute;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);
-    background:rgba(20,26,38,.9);border:1px solid rgba(148,163,184,.25);border-radius:14px;padding:8px 14px;min-width:200px}
+    background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 14px;min-width:200px}
   .speed-row{display:flex;align-items:center;gap:12px}
   .hud-gear{min-width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:2px solid #38bdf8;border-radius:8px;
     font-size:26px;font-weight:900;color:#38bdf8;line-height:1}
@@ -117,7 +124,7 @@
   #rpm-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red))}
 
   #hint-text{position:absolute;left:50%;bottom:calc(200px + env(safe-area-inset-bottom));transform:translateX(-50%);
-    background:rgba(0,0,0,.6);padding:6px 12px;border-radius:10px;font-size:13px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+    background:rgba(0,0,0,.7);padding:6px 12px;border-radius:10px;font-size:13px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
   #hint-text.warn{color:#fca5a5}
   #hit-border{position:absolute;inset:0;border:6px solid rgba(239,68,68,0);pointer-events:none}
   #hit-border.active{border-color:rgba(239,68,68,.7)}
@@ -127,14 +134,14 @@
   #pedal-clutch{left:10px;color:var(--gold)}
   #pedal-brake{right:98px;color:var(--red)}
   #pedal-gas{right:10px;color:var(--green)}
-  .pedal-track{position:relative;flex:1;width:44px;background:rgba(10,15,28,.9);border:1px solid rgba(255,255,255,.18);border-radius:12px;overflow:hidden;touch-action:none}
+  .pedal-track{position:relative;flex:1;width:44px;background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.18);border-radius:12px;overflow:hidden;touch-action:none}
   .pedal-fill{position:absolute;left:0;right:0;bottom:0;height:0%;background:rgba(250,204,21,.35)}
   .pedal-cap{position:absolute;left:0;right:0;height:30px;bottom:2px;border-radius:8px;background:#d1d5db;border:1px solid #111}
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
   .shifter{position:absolute;top:calc(70px + env(safe-area-inset-top));right:10px;width:140px;height:150px;
-    background:rgba(10,15,28,.9);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
+    background:rgba(0,0,0,.9);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
   .gear-node{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#cbd5e1;pointer-events:none}
   .gear-node[data-gear="1"]{left:25%;top:24%}
@@ -154,7 +161,7 @@
   .steer-btn.pressed{background:rgba(250,204,21,.4)}
 
   #wheel-overlay{position:absolute;left:50%;bottom:14px;width:150px;height:150px;margin-left:-75px;
-    border-radius:50%;border:4px solid rgba(226,232,240,.7);background:rgba(15,23,42,.55);
+    border-radius:50%;border:4px solid rgba(226,232,240,.7);background:rgba(0,0,0,.55);
     display:none;pointer-events:auto;touch-action:none}
   #wheel-overlay.visible{display:block}
 </style>
@@ -162,6 +169,11 @@
 <body>
 
 <div id="modal-overlay"></div>
+
+<div id="update-banner">
+  <span class="upd-text" id="update-text">Доступно обновление</span>
+  <button type="button" id="btn-update">Обновить</button>
+</div>
 
 <!-- ===== МЕНЮ ===== -->
 <div class="screen" id="home-screen">
@@ -390,7 +402,7 @@ const $ = (id) => document.getElementById(id);
 const toastEl = $('toast');
 function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => toastEl.classList.remove('show'), 1400); }
 
-// Затемнение под модалкой: показывается, когда открыт любой экран кроме главного
+// Затемнение под модалкой
 const overlayEl = $('modal-overlay');
 function showScreen(id){
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
@@ -401,7 +413,44 @@ $('btn-garage').addEventListener('click', () => showScreen('garage-screen'));
 $('btn-maps').addEventListener('click', () => showScreen('maps-screen'));
 $('btn-settings').addEventListener('click', () => showScreen('settings-screen'));
 $('btn-whats-new').addEventListener('click', () => showScreen('news-screen'));
-$('btn-check-update').addEventListener('click', () => toast(`Версия ${APP_VERSION} · у вас последняя`));
+$('btn-check-update').addEventListener('click', () => checkUpdate(true));
+
+// ---------- Проверка обновления через version.json на Pages ----------
+const bannerEl = $('update-banner');
+const updateTextEl = $('update-text');
+let remoteVersion = null;
+
+function isNewer(a, b) {
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+async function checkUpdate(manual = false) {
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    remoteVersion = String(data.version || '');
+    if (remoteVersion && isNewer(remoteVersion, APP_VERSION)) {
+      updateTextEl.textContent = `Доступно обновление ${remoteVersion} (у вас ${APP_VERSION})`;
+      bannerEl.classList.add('visible');
+    } else {
+      bannerEl.classList.remove('visible');
+      if (manual) toast(`Версия ${APP_VERSION} · у вас последняя`);
+    }
+  } catch (e) {
+    if (manual) toast('Нет связи с сервером обновлений');
+  }
+}
+$('btn-update').addEventListener('click', () => {
+  const url = new URL(location.href);
+  url.searchParams.set('v', remoteVersion || Date.now());
+  location.replace(url.toString());
+});
+checkUpdate(false);
 
 const settingCycles = {
   'set-sound': ['Вкл', 'Выкл'],

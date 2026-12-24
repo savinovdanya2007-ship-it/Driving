@@ -85,13 +85,15 @@
   .hud{position:absolute;inset:0;pointer-events:none}
   .hud > *{pointer-events:auto}
 
+  /* Все кнопки игры: чёрные */
   .hbtn{height:48px;min-width:56px;padding:0 12px;border-radius:12px;
-    border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);
+    border:1px solid #2a2a2a;background:#000;
     color:#e5e7eb;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-  .hbtn.active-green{border-color:var(--green);color:#86efac;background:linear-gradient(180deg,#1f5a34,#143d24)}
-  .hbtn.active-orange{border-color:#f97316;color:#fdba74;background:linear-gradient(180deg,#7c2d12,#5a200c)}
-  .hbtn.active-blue{border-color:#60a5fa;background:linear-gradient(180deg,#3b5a8a,#2a4068)}
+    display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+  .hbtn small{font-size:10px;font-weight:600;color:#9ca3af;margin-left:2px}
+  .hbtn.active-green{border-color:var(--green);color:#86efac;background:#06200f}
+  .hbtn.active-orange{border-color:#f97316;color:#fdba74;background:#1f0e04}
+  .hbtn.active-blue{border-color:#60a5fa;color:#bfdbfe;background:#0a1222}
   .hbtn.pressed{transform:scale(.95)}
 
   .ico-pause{width:16px;height:16px;position:relative}
@@ -126,14 +128,12 @@
   .rpm-bar{height:6px;margin-top:8px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden}
   #rpm-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red))}
 
-  /* Тост-подсказка внизу слева, над педалями, не по центру дороги */
   #hint-text{position:absolute;left:10px;bottom:calc(200px + env(safe-area-inset-bottom));
     background:rgba(0,0,0,.7);padding:6px 12px;border-radius:10px;font-size:13px;white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
   #hint-text.warn{color:#fca5a5}
   #hit-border{position:absolute;inset:0;border:6px solid rgba(239,68,68,0);pointer-events:none}
   #hit-border.active{border-color:rgba(239,68,68,.7)}
 
-  /* Педали: разная форма и цвет */
   .pedal{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));width:76px;height:190px;
     display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:800}
   #pedal-clutch{left:10px;color:var(--gold)}
@@ -145,13 +145,11 @@
   #pedal-brake .pedal-cap{background:linear-gradient(180deg,#f87171,#991b1b);border-radius:4px 4px 10px 10px}
   #pedal-gas .pedal-cap{background:linear-gradient(180deg,#86efac,#166534);border-radius:10px 10px 4px 4px}
   #pedal-clutch .pedal-cap{background:linear-gradient(180deg,#fde68a,#a16207)}
-  /* Ручка сцепления: стрелки вверх-вниз */
   .pedal-cap.grip::after{content:"▲\A▼";white-space:pre;position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
     text-align:center;font-size:9px;line-height:9px;color:#111}
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
-  /* Коробка: уменьшена и поднята, не перекрывает педали */
   .shifter{position:absolute;top:calc(64px + 90px + env(safe-area-inset-top));right:10px;width:130px;height:130px;
     background:rgba(0,0,0,.9);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
   .gear-node{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;
@@ -169,10 +167,9 @@
     box-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;will-change:transform}
 
   .steer-buttons{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px}
-  .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);color:#e5e7eb;font-size:20px;font-family:inherit}
-  .steer-btn.pressed{background:rgba(250,204,21,.4)}
+  .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid #2a2a2a;background:#000;color:#e5e7eb;font-size:20px;font-family:inherit}
+  .steer-btn.pressed{background:#1a1a1a}
 
-  /* Руль: картинка wheel.png, без обводки */
   #wheel-overlay{position:absolute;left:50%;bottom:14px;width:200px;height:200px;margin-left:-100px;
     display:none;pointer-events:auto;touch-action:none}
   #wheel-overlay.visible{display:block}

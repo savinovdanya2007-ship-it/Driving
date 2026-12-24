@@ -10,7 +10,6 @@
   html,body{height:100%}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#000;color:var(--text);overflow:hidden;user-select:none;touch-action:none}
 
-  /* ---------- ГЛАВНОЕ МЕНЮ И ЭКРАНЫ ---------- */
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;
     padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
     max-width:none;margin:0;z-index:100;background:#000}
@@ -44,7 +43,6 @@
   .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200;white-space:nowrap}
   .toast.show{opacity:1}
 
-  /* Плашка обновления */
   #update-banner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:300;
     display:none;align-items:center;gap:10px;background:#141414;border:1px solid #3a3a3a;border-radius:12px;padding:10px 12px;font-size:14px}
   #update-banner.visible{display:flex}
@@ -64,7 +62,6 @@
   #modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none}
   #modal-overlay.visible{display:block}
 
-  /* ---------- ГАРАЖ: чёрно-белый ---------- */
   #garage-screen{background:#000}
   #garage-screen .title{color:#e5e5e5}
   #garage-screen .panel{background:#111;border-color:#2a2a2a}
@@ -75,7 +72,6 @@
   #garage-screen .stage{background:radial-gradient(ellipse at 50% 40%,#161616,#000 75%);border-color:#2a2a2a}
   #garage-screen .btn{background:#1a1a1a;border-color:#2e2e2e;color:#e5e5e5}
 
-  /* ---------- ИГРА ---------- */
   #game-root{position:fixed;inset:0;background:#000;z-index:1}
   #scene-container{position:absolute;inset:0}
   #scene-container canvas{display:block}
@@ -85,7 +81,6 @@
   .hud{position:absolute;inset:0;pointer-events:none}
   .hud > *{pointer-events:auto}
 
-  /* Все кнопки игры: чёрные */
   .hbtn{height:48px;min-width:56px;padding:0 12px;border-radius:12px;
     border:1px solid #2a2a2a;background:#000;
     color:#e5e7eb;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
@@ -198,7 +193,7 @@
     <div class="stage-error" id="car-stage-error">Не удалось загрузить ./assets/vaz2107.glb</div>
   </section>
 
-  <div id="home-selected-label">Выбрано: ВАЗ-2107 · Полигон</div>
+  <div id="home-selected-label">Выбрано: ВАЗ-2107 · Загородная дорога</div>
 
   <div class="actions">
     <div class="row2">
@@ -259,15 +254,14 @@
   </header>
   <div class="sub">
     <div class="list">
-      <button class="btn" type="button" data-map="range">Полигон <span class="tag">выбрать</span></button>
+      <button class="btn" type="button" data-map="range">Загородная дорога 10 км <span class="tag">выбрать</span></button>
       <button class="btn" type="button" data-map="city">Город <span class="tag">скоро</span></button>
-      <button class="btn" type="button" data-map="highway">Загородное шоссе с гаражами <span class="tag">скоро</span></button>
     </div>
     <div class="panel">
       <div class="group">
         <div class="group-name">Трасса</div>
         <div class="group-grid" id="home-track-grid">
-          <button type="button" class="pick-btn selected" data-track="range">Полигон</button>
+          <button type="button" class="pick-btn selected" data-track="range">Загородная</button>
           <button type="button" class="pick-btn" data-track="highway">Трасса</button>
           <button type="button" class="pick-btn" data-track="country">Сельская</button>
         </div>

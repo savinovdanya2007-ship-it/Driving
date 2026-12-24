@@ -44,7 +44,7 @@
   .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200;white-space:nowrap}
   .toast.show{opacity:1}
 
-  /* Плашка обновления: с крестиком, в игре скрыта */
+  /* Плашка обновления */
   #update-banner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:300;
     display:none;align-items:center;gap:10px;background:#141414;border:1px solid #3a3a3a;border-radius:12px;padding:10px 12px;font-size:14px}
   #update-banner.visible{display:flex}
@@ -81,7 +81,6 @@
   #scene-container canvas{display:block}
   .mirror{position:absolute;border:2px solid rgba(255,255,255,.25);border-radius:10px;background:#000}
   #rear-mirror{top:120px;left:50%;transform:translateX(-50%);width:min(36vw,280px);height:min(10vw,60px)}
-  /* Левое зеркало ниже инфо-панели и педали сцепления */
   #left-mirror{top:calc(50% - 40px);left:auto;right:150px;width:min(22vw,150px);height:min(11vw,70px)}
   .hud{position:absolute;inset:0;pointer-events:none}
   .hud > *{pointer-events:auto}
@@ -90,7 +89,6 @@
     border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);
     color:#e5e7eb;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
     display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-  .hbtn small{font-size:10px;font-weight:600;color:#9ca3af;margin-left:2px}
   .hbtn.active-green{border-color:var(--green);color:#86efac;background:linear-gradient(180deg,#1f5a34,#143d24)}
   .hbtn.active-orange{border-color:#f97316;color:#fdba74;background:linear-gradient(180deg,#7c2d12,#5a200c)}
   .hbtn.active-blue{border-color:#60a5fa;background:linear-gradient(180deg,#3b5a8a,#2a4068)}
@@ -112,16 +110,12 @@
     border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px;display:none;flex-direction:column;gap:6px;z-index:5}
   .menu-extra.open{display:flex}
 
-  /* Инфо-панель слева под верхним рядом */
   .info-panel{position:absolute;top:calc(64px + env(safe-area-inset-top));left:10px;background:rgba(0,0,0,.8);
     border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px 10px;font-size:12px;line-height:1.5;min-width:180px}
   .info-panel div{white-space:nowrap}
   .info-panel #stat-car{font-weight:700;color:#e5e7eb}
-  .stats,.info-row{display:none}
-  .badge{position:absolute;top:calc(110px + env(safe-area-inset-top));right:10px;background:#b45309;color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800}
-  .badge.hidden{display:none}
+  .stats,.info-row,.badge{display:none !important}
 
-  /* Блок скорости справа под кнопками */
   .speed-box{position:absolute;right:10px;top:calc(64px + env(safe-area-inset-top));
     background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 12px;min-width:150px}
   .speed-row{display:flex;align-items:center;gap:10px}
@@ -132,12 +126,14 @@
   .rpm-bar{height:6px;margin-top:8px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden}
   #rpm-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red))}
 
-  #hint-text{position:absolute;left:50%;bottom:calc(200px + env(safe-area-inset-bottom));transform:translateX(-50%);
-    background:rgba(0,0,0,.7);padding:6px 12px;border-radius:10px;font-size:13px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+  /* Тост-подсказка внизу слева, над педалями, не по центру дороги */
+  #hint-text{position:absolute;left:10px;bottom:calc(200px + env(safe-area-inset-bottom));
+    background:rgba(0,0,0,.7);padding:6px 12px;border-radius:10px;font-size:13px;white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
   #hint-text.warn{color:#fca5a5}
   #hit-border{position:absolute;inset:0;border:6px solid rgba(239,68,68,0);pointer-events:none}
   #hit-border.active{border-color:rgba(239,68,68,.7)}
 
+  /* Педали: разная форма и цвет */
   .pedal{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));width:76px;height:190px;
     display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:800}
   #pedal-clutch{left:10px;color:var(--gold)}
@@ -146,24 +142,29 @@
   .pedal-track{position:relative;flex:1;width:44px;background:rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.18);border-radius:12px;overflow:hidden;touch-action:none}
   .pedal-fill{position:absolute;left:0;right:0;bottom:0;height:0%;background:rgba(250,204,21,.35)}
   .pedal-cap{position:absolute;left:0;right:0;height:30px;bottom:2px;border-radius:8px;background:#d1d5db;border:1px solid #111}
-  .pedal-cap.grip::after{content:"";position:absolute;left:8px;right:8px;top:9px;height:12px;
-    background:repeating-linear-gradient(180deg,#6b7280 0 2px,transparent 2px 4px)}
+  #pedal-brake .pedal-cap{background:linear-gradient(180deg,#f87171,#991b1b);border-radius:4px 4px 10px 10px}
+  #pedal-gas .pedal-cap{background:linear-gradient(180deg,#86efac,#166534);border-radius:10px 10px 4px 4px}
+  #pedal-clutch .pedal-cap{background:linear-gradient(180deg,#fde68a,#a16207)}
+  /* Ручка сцепления: стрелки вверх-вниз */
+  .pedal-cap.grip::after{content:"▲\A▼";white-space:pre;position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+    text-align:center;font-size:9px;line-height:9px;color:#111}
   .bite-zone{position:absolute;left:0;right:0;bottom:25%;height:45%;background:rgba(250,204,21,.12);
     border-top:1px dashed rgba(250,204,21,.7);border-bottom:1px dashed rgba(250,204,21,.7);pointer-events:none}
 
-  .shifter{position:absolute;top:calc(64px + 110px + env(safe-area-inset-top));right:10px;width:140px;height:150px;
+  /* Коробка: уменьшена и поднята, не перекрывает педали */
+  .shifter{position:absolute;top:calc(64px + 90px + env(safe-area-inset-top));right:10px;width:130px;height:130px;
     background:rgba(0,0,0,.9);border-radius:14px;border:1px solid rgba(255,255,255,.12);touch-action:none}
-  .gear-node{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
-    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#cbd5e1;pointer-events:none}
+  .gear-node{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#cbd5e1;pointer-events:none}
   .gear-node[data-gear="1"]{left:25%;top:24%}
   .gear-node[data-gear="3"]{left:50%;top:24%}
   .gear-node[data-gear="5"]{left:75%;top:24%}
-  .gear-node[data-gear="N"]{left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;background:#1e293b;border:2px solid #38bdf8;color:#38bdf8}
+  .gear-node[data-gear="N"]{left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;background:#1e293b;border:2px solid #38bdf8;color:#38bdf8}
   .gear-node[data-gear="2"]{left:25%;top:76%}
   .gear-node[data-gear="4"]{left:50%;top:76%}
   .gear-node[data-gear="R"]{left:75%;top:76%;color:#f87171}
   .gear-node.active{background:#38bdf8;color:#000;border-color:#38bdf8}
-  #shifter-knob{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;
+  #shifter-knob{position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;
     background:radial-gradient(circle at 35% 35%,#e2e8f0,#64748b);border:2px solid #0f172a;
     box-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;will-change:transform}
 
@@ -171,10 +172,11 @@
   .steer-btn{width:72px;height:56px;border-radius:14px;border:1px solid rgba(160,160,160,.3);background:linear-gradient(180deg,#4a4f57,#2a2d33);color:#e5e7eb;font-size:20px;font-family:inherit}
   .steer-btn.pressed{background:rgba(250,204,21,.4)}
 
-  #wheel-overlay{position:absolute;left:50%;bottom:14px;width:150px;height:150px;margin-left:-75px;
-    border-radius:50%;border:4px solid rgba(226,232,240,.7);background:rgba(0,0,0,.55);
+  /* Руль: картинка wheel.png, без обводки */
+  #wheel-overlay{position:absolute;left:50%;bottom:14px;width:200px;height:200px;margin-left:-100px;
     display:none;pointer-events:auto;touch-action:none}
   #wheel-overlay.visible{display:block}
+  #wheel-overlay img{width:100%;height:100%;display:block;pointer-events:none}
 </style>
 </head>
 <body>
@@ -331,7 +333,7 @@
   <div class="hud">
     <div class="hud-left">
       <button class="hbtn" type="button" id="btn-home"><span class="ico-home"></span>МЕНЮ</button>
-      <button class="hbtn" type="button" id="btn-more" aria-label="Дополнительно"><span class="ico-dots"></span><small>ДОП</small></button>
+      <button class="hbtn" type="button" id="btn-more" aria-label="Дополнительно"><span class="ico-dots"></span></button>
       <button class="hbtn" type="button" id="btn-pause" aria-label="Пауза"><span class="ico-pause"></span></button>
       <button class="hbtn" type="button" id="btn-steer-mode"><span class="ico-wheel"></span>РУЛЬ</button>
     </div>
@@ -393,7 +395,7 @@
       <button class="steer-btn" type="button" id="btn-left">◀</button>
       <button class="steer-btn" type="button" id="btn-right">▶</button>
     </div>
-    <div id="wheel-overlay"></div>
+    <div id="wheel-overlay"><img src="./assets/ui/wheel.png" alt=""></div>
   </div>
 </div>
 
@@ -426,7 +428,6 @@ $('btn-settings').addEventListener('click', () => showScreen('settings-screen'))
 $('btn-whats-new').addEventListener('click', () => showScreen('news-screen'));
 $('btn-check-update').addEventListener('click', () => checkUpdate(true));
 
-// Плашка обновления: крестик скрывает, в игре не показывается
 const bannerEl = $('update-banner');
 const updateTextEl = $('update-text');
 let remoteVersion = null;
@@ -464,7 +465,6 @@ $('btn-update').addEventListener('click', () => {
 });
 checkUpdate(false);
 
-// В игре плашка скрыта: при ПОЕХАЛИ добавляем класс и убираем плашку
 $('btn-launch-game').addEventListener('click', () => {
   document.body.classList.add('in-game');
   bannerEl.classList.remove('visible');

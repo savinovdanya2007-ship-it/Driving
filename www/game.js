@@ -10,24 +10,18 @@ const setClass = (el, cls, v) => { if (el) el.classList.toggle(cls, v); };
 
 // ---------- НАСТРОЙКИ (localStorage) ----------
 const SETTINGS_KEY = 'vaz2107_settings_v1';
-const DEFAULT_SETTINGS = {
-  sound: 'Вкл', units: 'км/ч', steer: 'РУЛЬ', auto: 'Ручное', quality: 'Среднее', trees: 'Вкл'
-};
+const DEFAULT_SETTINGS = { sound: 'Вкл', units: 'км/ч', steer: 'РУЛЬ', auto: 'Ручное', quality: 'Среднее', trees: 'Вкл' };
 const settings = loadSettings();
-
 function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     return { ...DEFAULT_SETTINGS, ...(raw ? JSON.parse(raw) : {}) };
-  } catch (e) {
-    return { ...DEFAULT_SETTINGS };
-  }
+  } catch (e) { return { ...DEFAULT_SETTINGS }; }
 }
 function saveSettings() {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* нет доступа к хранилищу */ }
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
 
-// Уровни графики: pixelRatio, туман (ближе/дальше), видны ли зеркала
 const QUALITY = {
   'Низкое':  { pixelRatio: 1,   fogNear: 60,  fogFar: 220, mirrors: false },
   'Среднее': { pixelRatio: 1.5, fogNear: 85,  fogFar: 290, mirrors: true  },
@@ -47,7 +41,6 @@ const rearCanvas = $('rear-mirror');
 const leftCanvas = $('left-mirror');
 const rearRenderer = new THREE.WebGLRenderer({ canvas: rearCanvas, antialias: false });
 const leftRenderer = new THREE.WebGLRenderer({ canvas: leftCanvas, antialias: false });
-
 function syncMirrorSizes() {
   if (rearCanvas.clientWidth > 0 && rearCanvas.clientHeight > 0) rearRenderer.setSize(rearCanvas.clientWidth, rearCanvas.clientHeight, false);
   if (leftCanvas.clientWidth > 0 && leftCanvas.clientHeight > 0) leftRenderer.setSize(leftCanvas.clientWidth, leftCanvas.clientHeight, false);
@@ -62,7 +55,6 @@ const CAR_SPECS = {
     torqueCurve: [[400, 48], [900, 74], [1500, 88], [2500, 104], [3750, 116], [4800, 106], [5300, 96], [6000, 72]]
   }
 };
-
 function sampleTorqueCurve(curve, rpm) {
   if (rpm <= curve[0][0]) return curve[0][1];
   const last = curve[curve.length - 1];
@@ -74,6 +66,7 @@ function sampleTorqueCurve(curve, rpm) {
   return last[1];
 }
 
+// ---------- СЦЕНА ----------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7dd3fc);
 scene.fog = new THREE.Fog(0xbae6fd, 85, 290);
@@ -89,67 +82,154 @@ const leftCam = new THREE.PerspectiveCamera(54, 108 / 56, 0.2, 190);
 
 const worldGroup = new THREE.Group();
 scene.add(worldGroup);
+
+// ---------- ЗАГОРОДНАЯ ДОРОГА 10 КМ С ПОВОРОТАМИ ----------
+const ROAD_W = 9.6;          // ширина полотна
+const ROAD_LEN = 10000;      // итоговая дистанция, м
+const STEP = 5;              // шаг дискретизации, м
 const grassMat = new THREE.MeshStandardMaterial({ color: 0x4d7c2b, roughness: 0.95 });
-const grass = new THREE.Mesh(new THREE.PlaneGeometry(680, 680), grassMat);
-grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; worldGroup.add(grass);
-
-const roadWidth = 9.6, roadLength = 460;
 const roadMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.85 });
-const road = new THREE.Mesh(new THREE.PlaneGeometry(roadWidth, roadLength), roadMat);
-road.rotation.x = -Math.PI / 2; worldGroup.add(road);
-
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-for (const side of [-1, 1]) {
-  const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.18, roadLength), lineMat);
-  edge.rotation.x = -Math.PI / 2; edge.position.set(side * (roadWidth / 2 - 0.35), 0.01, 0); worldGroup.add(edge);
+const finishMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55 });
+
+// Сегменты поворотов: длина участка (м), угол изменения курса (град)
+// Лёгкие 10–20°, средние 30–45°, тяжёлые до 90° — перемешаны по маршруту
+const TURNS = [
+  [400, 0], [300, 15], [250, 0], [350, -35], [300, 0], [200, 80], [400, 0],
+  [300, -20], [250, 40], [400, 0], [300, 12], [350, -90], [300, 0], [250, 30],
+  [400, -15], [300, 0], [350, 45], [200, 0], [300, -10], [400, 60], [300, 0],
+  [250, 20], [350, -40], [300, 0], [400, 85], [300, -15], [250, 0], [350, 35],
+  [300, 0], [400, -25], [250, 10], [350, 0], [300, -70], [250, 0], [400, 20], [300, 0]
+];
+
+// Строим ось дороги: массив точек {x,z,heading} через шаги STEP
+const centerline = [];
+{
+  let x = 0, z = 0, heading = 0; // heading: курс, z — вперёд
+  let dist = 0;
+  let ti = 0;
+  let segLeft = TURNS[0][0];
+  const turnPerSeg = TURNS.map(([len, ang]) => ({ len, ang: ang * Math.PI / 180 }));
+  // Поворот делается плавно внутри сегмента: угол распределён по длине
+  let segIndex = 0, segProgress = 0;
+  while (dist < ROAD_LEN + 200) {
+    centerline.push({ x, z, heading, dist });
+    const seg = turnPerSeg[segIndex % turnPerSeg.length];
+    const dAng = seg.ang / (seg.len / STEP);
+    heading += dAng;
+    x += Math.sin(heading) * STEP;
+    z -= Math.cos(heading) * STEP;
+    dist += STEP;
+    segProgress += STEP;
+    if (segProgress >= seg.len) { segProgress = 0; segIndex++; }
+  }
 }
-const dashGeo = new THREE.PlaneGeometry(0.16, 3.4);
-for (let z = -roadLength / 2 + 6; z < roadLength / 2 - 6; z += 7.5) {
-  const d = new THREE.Mesh(dashGeo, lineMat);
-  d.rotation.x = -Math.PI / 2; d.position.set(0, 0.01, z); worldGroup.add(d);
+const FINISH_DIST = ROAD_LEN;
+
+// Точка оси дороги по дистанции (интерполяция)
+function centerAt(d) {
+  const i = Math.min(centerline.length - 2, Math.max(0, Math.floor(d / STEP)));
+  const a = centerline[i], b = centerline[i + 1];
+  const t = (d - a.dist) / STEP;
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, heading: a.heading + (b.heading - a.heading) * t };
 }
 
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
-const leavesMat = new THREE.MeshStandardMaterial({ color: 0x2f6b24, roughness: 0.85 });
-const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6 });
-const sceneryTrees = [];
-for (let z = -200; z <= 200; z += 24) {
-  for (const side of [-1, 1]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.0, 8), poleMat);
-    pole.position.set(side * (roadWidth / 2 + 2.4), 2.5, z); worldGroup.add(pole);
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.3, 8), trunkMat); trunk.position.y = 1.15;
-    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8, 1), leavesMat); crown.position.y = 3.2;
-    tree.add(trunk, crown); tree.position.set(side * (roadWidth / 2 + 8.0 + (Math.abs(z) % 5)), 0, z + 8);
-    worldGroup.add(tree); sceneryTrees.push(tree);
+// Меш дороги: полоса по оси, с учётом курса
+{
+  const pos = [], idx = [];
+  for (let i = 0; i < centerline.length; i++) {
+    const p = centerline[i];
+    const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
+    const hw = ROAD_W / 2;
+    pos.push(p.x - nx * hw, 0, p.z - nz * hw, p.x + nx * hw, 0, p.z + nz * hw);
+    if (i < centerline.length - 1) {
+      const k = i * 2;
+      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const road = new THREE.Mesh(g, roadMat);
+  worldGroup.add(road);
+
+  // Трава: большая плоскость под дорогой
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(1200, ROAD_LEN + 800), grassMat);
+  grass.rotation.x = -Math.PI / 2;
+  grass.position.set(0, -0.03, -ROAD_LEN / 2);
+  worldGroup.add(grass);
+}
+
+// Разметка по краям и пунктир по центру вдоль оси
+for (let i = 0; i < centerline.length - 1; i += 4) {
+  const p = centerline[i];
+  const q = centerline[i + 1];
+  const mid = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, heading: p.heading };
+  const nx = Math.cos(mid.heading), nz = Math.sin(mid.heading);
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.PlaneGeometry(0.18, STEP * 4), lineMat);
+    e.rotation.set(-Math.PI / 2, 0, -mid.heading);
+    e.position.set(mid.x + s * nx * (ROAD_W / 2 - 0.35), 0.01, mid.z + s * nz * (ROAD_W / 2 - 0.35));
+    worldGroup.add(e);
+  }
+  if ((i / 4) % 2 === 0) {
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 3.4), lineMat);
+    d.rotation.set(-Math.PI / 2, 0, -mid.heading);
+    d.position.set(mid.x, 0.01, mid.z);
+    worldGroup.add(d);
+  }
+}
+
+// Финиш: ограждение поперёк полосы + жёлтая зона на полосе
+const finishPt = centerAt(FINISH_DIST);
+{
+  const barMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W, 0.8, 0.2), barMat);
+  bar.position.set(finishPt.x, 0.4, finishPt.z);
+  bar.rotation.y = -finishPt.heading;
+  worldGroup.add(bar);
+  const zone = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W - 1, 12), finishMat);
+  zone.rotation.set(-Math.PI / 2, 0, -finishPt.heading);
+  zone.position.set(finishPt.x, 0.02, finishPt.z);
+  worldGroup.add(zone);
+}
+
+// Невидимые стенки-деревья по краям: при ударе машина останавливается
+const wallSegs = [];
+for (let i = 0; i < centerline.length; i += 4) {
+  wallSegs.push(centerline[i]);
 }
 
 const car = new THREE.Group();
 scene.add(car);
-
 const cabinWheelPivot = new THREE.Group();
 car.add(cabinWheelPivot);
-
 const cabinGroup = buildCabin(cabinWheelPivot);
 car.add(cabinGroup);
 
 const maxSteerRad = THREE.MathUtils.degToRad(34);
 const TWO_PI = Math.PI * 2;
 const state = {
-  carId: 'vaz2107', x: -2.1, z: 55, yaw: 0, vx: 0, vz: 0, steerAngle: 0,
+  x: 0, z: 0, yaw: 0, vx: 0, vz: 0, steerAngle: 0,
+  dist: 0,                 // пройденная дистанция по дороге, м
+  lateral: 0,              // боковое смещение от оси, м
   gear: 'N', engineRunning: true, stalled: false, rpm: 900, handbrake: true,
   totalMeters: 0, noStallMeters: 0, hitCooldown: 0,
   autoDrive: false, track: 'range', weather: 'clear-day', unit: 'kmh',
-  shiftTimer: 0
+  shiftTimer: 0, finished: false, parked: false, stallPoint: 0
 };
 const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false, clutch: false, brake: false, gas: false };
 
-const CLUTCH_BITE_START = 0.30;
-const CLUTCH_BITE_END = 0.50;
-const CLUTCH_SHIFT_MIN = 0.70;
-const SHIFT_PAUSE = 0.4;
+const CLUTCH_BITE_START = 0.30, CLUTCH_BITE_END = 0.50, CLUTCH_SHIFT_MIN = 0.70, SHIFT_PAUSE = 0.4;
+const FINISH_ZONE_HALF = 6; // полудлина жёлтой зоны, м
+
+// Ставим машину в старт
+{
+  const s = centerAt(0);
+  state.x = s.x; state.z = s.z; state.yaw = s.heading;
+}
 
 const homeScreenEl = $('home-screen');
 const statCarEl = $('stat-car'), topGearEl = $('top-gear');
@@ -167,7 +247,6 @@ const shifterKnob = $('shifter-knob');
 const steerButtonsWrap = $('steer-buttons'), wheelOverlay = $('wheel-overlay');
 
 const homeDraft = { carId: 'vaz2107', track: 'range', weather: 'clear-day', auto: 'manual', unit: 'kmh' };
-const trackNames = { range: 'Полигон', highway: 'Трасса', country: 'Сельская дорога' };
 
 [['#home-track-grid .pick-btn', 'track'], ['#home-weather-grid .pick-btn', 'weather'], ['#home-auto-grid .pick-btn', 'auto'], ['#home-unit-grid .pick-btn', 'unit']].forEach(([sel, key]) => {
   document.querySelectorAll(sel).forEach((b) => on(b, 'click', () => {
@@ -185,21 +264,14 @@ function applyEnvironmentSettings() {
   const fogNear = state.weather === 'fog' ? 18 : q.fogNear;
   const fogFar = state.weather === 'fog' ? 95 : q.fogFar;
   scene.fog = new THREE.Fog(fogColor, fogNear, fogFar);
-
-  const treesOn = settings.trees !== 'Выкл';
-  sceneryTrees.forEach((t, i) => {
-    t.visible = treesOn && (state.track === 'range' ? i % 2 === 0 : true);
-  });
   rearCanvas.style.display = q.mirrors ? 'block' : 'none';
   leftCanvas.style.display = q.mirrors ? 'block' : 'none';
-
   const spec = CAR_SPECS.vaz2107;
   setText(topUnitEl, state.unit === 'mph' ? 'mph' : 'км/ч');
   setText(statCarEl, spec.name);
   if (state.engineRunning && state.gear === 'N') state.rpm = spec.idleRpm;
 }
 
-// Применить настройки к интерфейсу и игре
 function applySettings() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, currentQuality().pixelRatio));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -210,7 +282,6 @@ function applySettings() {
   applySteerMode();
   applyEnvironmentSettings();
   syncEngineAndBrakeButtons();
-  // Подписи в экране настроек
   const map = { 'set-sound': settings.sound, 'set-units': settings.units, 'set-steer': settings.steer,
     'set-auto': settings.auto, 'set-quality': settings.quality, 'set-trees': settings.trees };
   Object.entries(map).forEach(([id, v]) => {
@@ -220,7 +291,6 @@ function applySettings() {
   });
 }
 
-// Переключатели в настройках: меняем значение, сохраняем, применяем
 const settingKeys = {
   'set-sound': { key: 'sound', list: ['Вкл', 'Выкл'] },
   'set-units': { key: 'units', list: ['км/ч', 'mph'] },
@@ -301,7 +371,6 @@ function setGear(g) {
 
 let shifterPtr = null;
 const SHIFTER_HIT_R = 22;
-
 function nodeCenterInShifter(node) {
   const box = hShifter.getBoundingClientRect();
   const r = node.getBoundingClientRect();
@@ -327,7 +396,6 @@ function localPoint(e) {
   const box = hShifter.getBoundingClientRect();
   return { x: e.clientX - box.left, y: e.clientY - box.top };
 }
-
 on(hShifter, 'pointerdown', (e) => {
   e.preventDefault();
   shifterPtr = e.pointerId;
@@ -396,8 +464,8 @@ on(btnSoundEl, 'pointerdown', async (e) => {
 });
 on(btnResetEl, 'pointerdown', (e) => {
   e.preventDefault();
-  const spec = CAR_SPECS.vaz2107;
-  Object.assign(state, { x: -2.1, z: 55, yaw: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false, rpm: spec.idleRpm, handbrake: true, gear: 'N', shiftTimer: 0 });
+  const s = centerAt(0);
+  Object.assign(state, { x: s.x, z: s.z, yaw: s.heading, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false, rpm: CAR_SPECS.vaz2107.idleRpm, handbrake: true, gear: 'N', shiftTimer: 0, dist: 0, lateral: 0, noStallMeters: 0, totalMeters: 0, finished: false, parked: false });
   setText(topGearEl, 'N');
   gearNodes.forEach((n) => n.classList.toggle('active', n.dataset.gear === 'N'));
   snapKnobToGear('N');
@@ -412,7 +480,6 @@ function applySteerMode() {
 }
 state.steerMode = settings.steer === 'КНОПКИ' ? 'buttons' : 'wheel';
 applySteerMode();
-
 on(btnSteerModeEl, 'pointerdown', (e) => {
   e.preventDefault();
   state.steerMode = state.steerMode === 'buttons' ? 'wheel' : 'buttons';
@@ -454,10 +521,7 @@ function stepPhysics(dt) {
   tempHintTimer = Math.max(0, tempHintTimer - dt);
 
   if (state.autoDrive) {
-    const laneX = state.x > 0.2 ? 2.1 : -2.1;
-    const offset = laneX - state.x;
-    const headingErr = -state.yaw;
-    const targetSteer = THREE.MathUtils.clamp(offset * 0.12 + headingErr * 0.9, -maxSteerRad * 0.35, maxSteerRad * 0.35);
+    const targetSteer = THREE.MathUtils.clamp(-state.lateral * 0.12 - state.yaw * 0.9, -maxSteerRad * 0.35, maxSteerRad * 0.35);
     state.steerAngle += (targetSteer - state.steerAngle) * Math.min(1, 2.5 * dt);
   } else {
     const sp = THREE.MathUtils.degToRad(58);
@@ -476,8 +540,7 @@ function stepPhysics(dt) {
     const t = (CLUTCH_BITE_END - clutchPos) / (CLUTCH_BITE_END - CLUTCH_BITE_START);
     engagement = t * t * (3 - 2 * t);
   }
-  const shifting = state.shiftTimer > 0;
-  const effEngagement = shifting ? 0 : engagement;
+  const effEngagement = state.shiftTimer > 0 ? 0 : engagement;
 
   const totalRatio = (spec.gears[state.gear] || 0) * spec.finalDrive;
   const fwdX = -Math.sin(state.yaw), fwdZ = -Math.cos(state.yaw);
@@ -513,6 +576,7 @@ function stepPhysics(dt) {
     state.rpm = (engineOmega * 60) / TWO_PI;
     if (state.rpm < spec.stallRpm) {
       state.engineRunning = false; state.stalled = true; state.rpm = 0; state.noStallMeters = 0;
+      state.stallPoint = state.dist;
       syncEngineAndBrakeButtons();
       showTempHint('Двигатель заглох под нагрузкой сцепления!', true);
     }
@@ -533,6 +597,7 @@ function stepPhysics(dt) {
     state.yaw += ((vForward / spec.wheelbase) * Math.tan(state.steerAngle)) * dt;
   }
 
+  // Движение и привязка к дороге: проецируем на ось, считаем дистанцию вдоль неё
   const nFwdX = -Math.sin(state.yaw), nFwdZ = -Math.cos(state.yaw);
   const nRightX = Math.cos(state.yaw), nRightZ = -Math.sin(state.yaw);
   const prevX = state.x, prevZ = state.z;
@@ -540,9 +605,26 @@ function stepPhysics(dt) {
   state.vz = nFwdZ * vForward + nRightZ * vLateral;
   state.x += state.vx * dt; state.z += state.vz * dt;
 
-  const limit = roadWidth / 2 - spec.width * 0.45 + 2.4;
-  if (Math.abs(state.x) > limit) {
-    state.x = Math.sign(state.x) * limit; state.vx *= -0.15;
+  // Ближайшая точка оси дороги для текущей позиции
+  let bestI = Math.max(0, Math.floor(state.dist / STEP) - 5), bestD = Infinity;
+  for (let i = bestI; i < Math.min(centerline.length, bestI + 40); i++) {
+    const p = centerline[i];
+    const d = Math.hypot(state.x - p.x, state.z - p.z);
+    if (d < bestD) { bestD = d; bestI = i; }
+  }
+  const axis = centerline[bestI];
+  state.dist = axis.dist;
+  // Боковое смещение от оси (знак по правой нормали)
+  const rx = Math.cos(axis.heading), rz = Math.sin(axis.heading);
+  state.lateral = (state.x - axis.x) * rx + (state.z - axis.z) * rz;
+
+  // Стенка по краям дороги: невидимые деревья останавливают машину
+  const limit = ROAD_W / 2 - spec.width * 0.45 + 2.4;
+  if (Math.abs(state.lateral) > limit) {
+    const s = Math.sign(state.lateral);
+    state.x -= rx * (state.lateral - s * limit);
+    state.z -= rz * (state.lateral - s * limit);
+    state.vx = 0; state.vz = 0;
     if (state.hitCooldown <= 0 && hitBorderEl) {
       state.hitCooldown = 0.25;
       hitBorderEl.classList.add('active');
@@ -553,26 +635,40 @@ function stepPhysics(dt) {
   const dDist = Math.hypot(state.x - prevX, state.z - prevZ);
   state.totalMeters += dDist;
   if (state.engineRunning) state.noStallMeters += dDist;
-  if (state.z < -175) state.z += 340;
-  if (state.z > 175) state.z -= 340;
+
+  // Финиш: жёлтая зона на полосе, парковка
+  const toFinish = FINISH_DIST - state.dist;
+  if (!state.finished && Math.abs(toFinish) < FINISH_ZONE_HALF && Math.abs(state.lateral) < ROAD_W / 2) {
+    const parkedOk = !state.engineRunning && state.gear === 'N' && state.handbrake;
+    if (parkedOk) {
+      state.finished = true;
+      showTempHint('Парковка выполнена!', false);
+    }
+  }
+  if (state.dist >= FINISH_DIST) {
+    state.finished = state.finished || false;
+  }
 
   car.position.set(state.x, 0, state.z);
   car.rotation.y = state.yaw;
   cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, 1.12, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
   cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, 1.02, state.z - 0.30 * nRightZ + nFwdZ * 24);
-
   rearCam.position.set(state.x, 1.32, state.z);
   rearCam.lookAt(state.x - nFwdX * 30, 1.05, state.z - nFwdZ * 30);
   const lm = new THREE.Vector3(state.x - 0.96 * nRightX + 0.45 * nFwdX, 1.02, state.z - 0.96 * nRightZ + 0.45 * nFwdZ);
   leftCam.position.copy(lm);
   leftCam.lookAt(lm.x - nFwdX * 28 - nRightX * 3, 0.88, lm.z - nFwdZ * 28 - nRightZ * 3);
 
+  // Счётчик: 10 км от точки последней остановки (без заглохания)
+  const sinceStall = Math.max(0, state.dist - state.stallPoint);
+  state.noStallMeters = sinceStall;
+
   const speedMs = Math.hypot(state.vx, state.vz);
   const speedDisp = Math.round(state.unit === 'mph' ? speedMs * 2.23694 : speedMs * 3.6);
   setText(topSpeedEl, speedDisp);
   const rpmInt = Math.round(state.rpm);
   if (rpmFillEl) rpmFillEl.style.width = `${Math.min(100, (rpmInt / spec.redlineRpm) * 100)}%`;
-  setText(statDistEl, `${(state.totalMeters / 1000).toFixed(1)} км`);
+  setText(statDistEl, `${(state.dist / 1000).toFixed(1)} / 10.0 км`);
   setText(statNoStallEl, `Без заглохания ${(state.noStallMeters / 1000).toFixed(1)} / 10.0 км`);
 
   updateEngineAudio(state.rpm, throttle, state.engineRunning, spec.redlineRpm);
@@ -604,7 +700,6 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 
-// Старт: применяем сохранённые настройки
 applySettings();
 requestAnimationFrame(animate);
 

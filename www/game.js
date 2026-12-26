@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildCabin } from './cabin.js';
 import { initEngineAudio, updateEngineAudio, setEngineSoundEnabled, getEngineAudio } from './engine-audio.js';
 
+const TWO_PI = Math.PI * 2;
 const $ = (id) => document.getElementById(id);
 const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
 const setText = (el, t) => { if (el) el.textContent = t; };
@@ -79,18 +80,32 @@ const leftCam = new THREE.PerspectiveCamera(54, 108 / 56, 0.2, 190);
 const worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
-// ---------- ПРОЦЕДУРНЫЕ ТЕКСТУРЫ ----------
-function makeCanvasTex(size, draw, repeatX = 1, repeatY = 1) {
+// ---------- ТЕКСТУРЫ ----------
+function makeCanvasTex(size, draw) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
   draw(g, size);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeatX, repeatY);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+const texLoader = new THREE.TextureLoader();
+function applyFileTex(mat, file) {
+  texLoader.load(
+    `./assets/${file}`,
+    (tx) => {
+      tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+      tx.colorSpace = THREE.SRGBColorSpace;
+      mat.map = tx;
+      mat.needsUpdate = true;
+    },
+    undefined,
+    () => { console.warn('Не загрузилась текстура', file); }
+  );
+}
+
 const asphaltTex = makeCanvasTex(256, (g, s) => {
   g.fillStyle = '#3a3f47'; g.fillRect(0, 0, s, s);
   for (let i = 0; i < 1400; i++) {
@@ -98,35 +113,52 @@ const asphaltTex = makeCanvasTex(256, (g, s) => {
     g.fillStyle = `rgba(${v},${v},${v + 4},${0.15 + Math.random() * 0.25})`;
     g.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 2, 1 + Math.random() * 2);
   }
-}, 1, 60);
+});
 const grassTex = makeCanvasTex(256, (g, s) => {
   g.fillStyle = '#4d7c2b'; g.fillRect(0, 0, s, s);
   for (let i = 0; i < 900; i++) {
-    const shade = Math.random() < 0.5 ? '#3f6b22' : '#5b8e34';
-    g.fillStyle = shade; g.globalAlpha = 0.35;
-    g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 2 + Math.random() * 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = Math.random() < 0.5 ? '#3f6b22' : '#5b8e34';
+    g.globalAlpha = 0.35;
+    g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 2 + Math.random() * 6, 0, TWO_PI); g.fill();
   }
   g.globalAlpha = 1;
-}, 60, 60);
+});
 const kerbTex = makeCanvasTex(64, (g, s) => {
   g.fillStyle = '#d6d3cc'; g.fillRect(0, 0, s, s);
   g.fillStyle = '#b8443a'; g.fillRect(0, 0, s, s / 2);
-}, 1, 200);
+});
+const canopyFallbackTex = makeCanvasTex(128, (g, s) => {
+  g.fillStyle = '#2f6b24';
+  g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2, 0, TWO_PI); g.fill();
+});
 
-const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9 });
-const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 });
-const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.8 });
-const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-const finishMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55 });
+const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, side: THREE.DoubleSide });
+const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, side: THREE.DoubleSide });
+const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.8, side: THREE.DoubleSide });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+const finishMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
 const barMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
+const hillMat = new THREE.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.95 });
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6 });
 
-// ---------- ДОРОГА 10 КМ С ПОВОРОТАМИ ----------
+applyFileTex(roadMat, 'asphalt.jpg');
+applyFileTex(grassMat, 'grass.jpg');
+
+const canopyMats = [
+  new THREE.MeshStandardMaterial({ map: canopyFallbackTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
+  new THREE.MeshStandardMaterial({ map: canopyFallbackTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 })
+];
+applyFileTex(canopyMats[0], 'tree1.png');
+applyFileTex(canopyMats[1], 'tree2.png');
+
+// ---------- ДОРОГА 10 КМ С ПОВОРОТАМИ И УКЛОНАМИ ----------
 const ROAD_W = 9.6;
 const ROAD_LEN = 10000;
 const STEP = 5;
 const FINISH_DIST = ROAD_LEN;
+const GRASS_HALF = 600;
 
-// Сегменты поворотов: [длина, угол курса в градусах]
 const TURNS = [
   [400, 0], [300, 15], [250, 0], [350, -35], [300, 0], [200, 80], [400, 0],
   [300, -20], [250, 40], [400, 0], [300, 12], [350, -90], [300, 0], [250, 30],
@@ -134,11 +166,26 @@ const TURNS = [
   [250, 20], [350, -40], [300, 0], [400, 85], [300, -15], [250, 0], [350, 35],
   [300, 0], [400, -25], [250, 10], [350, 0], [300, -70], [250, 0], [400, 20], [300, 0]
 ];
+
+const GRADE_PATTERN = [
+  [250, 0.04], [250, 0], [250, -0.04], [250, 0],
+  [300, 0.06], [300, 0], [300, -0.06], [300, 0]
+];
+const GRADE_PERIOD = GRADE_PATTERN.reduce((s, [len]) => s + len, 0);
+function rawGradeAt(d) {
+  let m = d % GRADE_PERIOD;
+  for (const [len, g] of GRADE_PATTERN) {
+    if (m < len) return g;
+    m -= len;
+  }
+  return 0;
+}
+
 const centerline = [];
 {
   let x = 0, z = 0, heading = 0, dist = 0, segIndex = 0, segProgress = 0;
   while (dist < ROAD_LEN + 200) {
-    centerline.push({ x, z, heading, dist });
+    centerline.push({ x, z, heading, dist, y: 0, grade: 0 });
     const [len, angDeg] = TURNS[segIndex % TURNS.length];
     heading += (angDeg * Math.PI / 180) / (len / STEP);
     x += Math.sin(heading) * STEP;
@@ -148,134 +195,143 @@ const centerline = [];
     if (segProgress >= len) { segProgress = 0; segIndex++; }
   }
 }
+{
+  const n = centerline.length;
+  const raw = centerline.map((p) => rawGradeAt(p.dist));
+  const W = 20;
+  let y = 0;
+  for (let i = 0; i < n; i++) {
+    let sum = 0, cnt = 0;
+    for (let k = Math.max(0, i - W); k <= Math.min(n - 1, i + W); k++) { sum += raw[k]; cnt++; }
+    const g = sum / cnt;
+    centerline[i].grade = g;
+    centerline[i].y = y;
+    y += g * STEP;
+  }
+}
+
 function centerAt(d) {
   const i = Math.min(centerline.length - 2, Math.max(0, Math.floor(d / STEP)));
   const a = centerline[i], b = centerline[i + 1];
   const t = (d - a.dist) / STEP;
-  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, heading: a.heading + (b.heading - a.heading) * t };
+  return {
+    x: a.x + (b.x - a.x) * t,
+    z: a.z + (b.z - a.z) * t,
+    heading: a.heading + (b.heading - a.heading) * t,
+    y: a.y + (b.y - a.y) * t,
+    grade: a.grade + (b.grade - a.grade) * t
+  };
 }
 
-// Асфальт (полоса по оси)
-{
+function strip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
   const pos = [], uv = [], idx = [];
-  for (let i = 0; i < centerline.length; i++) {
+  for (let i = i0; i <= i1; i++) {
     const p = centerline[i];
     const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
-    const hw = ROAD_W / 2, v = p.dist / 20;
-    pos.push(p.x - nx * hw, 0, p.z - nz * hw, p.x + nx * hw, 0, p.z + nz * hw);
-    uv.push(0, v, 1, v);
-    if (i < centerline.length - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    pos.push(p.x + nx * oA, p.y + yAdd, p.z + nz * oA, p.x + nx * oB, p.y + yAdd, p.z + nz * oB);
+    uv.push(oA / 12, p.dist / vScale, oB / 12, p.dist / vScale);
+    if (i < i1) { const k = (i - i0) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  worldGroup.add(new THREE.Mesh(g, roadMat));
+  const m = new THREE.Mesh(g, mat);
+  worldGroup.add(m);
+  return m;
 }
 
-// Трава под дорогой
-{
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(1200, ROAD_LEN + 800), grassMat);
-  grass.rotation.x = -Math.PI / 2;
-  grass.position.set(0, -0.03, -ROAD_LEN / 2);
-  worldGroup.add(grass);
+const LAST = centerline.length - 1;
+const HW = ROAD_W / 2;
+
+strip(0, LAST, -HW, HW, 0.01, roadMat);
+strip(0, LAST, -GRASS_HALF, GRASS_HALF, -0.03, grassMat);
+strip(0, LAST, HW, HW + 0.3, 0.14, kerbMat);
+strip(0, LAST, -HW - 0.3, -HW, 0.14, kerbMat);
+strip(0, LAST, HW - 0.44, HW - 0.26, 0.02, lineMat);
+strip(0, LAST, -HW + 0.26, -HW + 0.44, 0.02, lineMat);
+for (let i = 0; i < LAST - 4; i += 8) {
+  if ((i / 8) % 2 === 0) strip(i, i + 4, -0.08, 0.08, 0.02, lineMat);
 }
 
-// Бордюры по краям
-for (let i = 0; i < centerline.length - 1; i += 2) {
-  const p = centerline[i], q = centerline[i + 1];
-  const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, h = p.heading;
-  const nx = Math.cos(h), nz = Math.sin(h);
-  for (const s of [-1, 1]) {
-    const k = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, STEP * 2 + 0.1), kerbMat);
-    k.position.set(mx + s * nx * (ROAD_W / 2 + 0.15), 0.07, mz + s * nz * (ROAD_W / 2 + 0.15));
-    k.rotation.y = -h;
-    worldGroup.add(k);
-  }
+// Холмы по краю карты: декорация за туманом, без физики
+for (let i = 0; i < centerline.length; i += 150) {
+  const p = centerline[i];
+  const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
+  const side = (i / 150) % 2 === 0 ? 1 : -1;
+  const off = HW + 70 + Math.random() * 60;
+  const r = 45 + Math.random() * 35;
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 8, 0, TWO_PI, 0, Math.PI / 2), hillMat);
+  hill.scale.y = 0.45;
+  hill.position.set(p.x + side * nx * off, p.y - 1, p.z + side * nz * off);
+  worldGroup.add(hill);
 }
 
-// Разметка: сплошные по краям, пунктир по центру
-for (let i = 0; i < centerline.length - 1; i += 4) {
-  const p = centerline[i], q = centerline[i + 1];
-  const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, h = p.heading;
-  const nx = Math.cos(h), nz = Math.sin(h);
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.PlaneGeometry(0.18, STEP * 4), lineMat);
-    e.rotation.set(-Math.PI / 2, 0, -h);
-    e.position.set(mx + s * nx * (ROAD_W / 2 - 0.35), 0.01, mz + s * nz * (ROAD_W / 2 - 0.35));
-    worldGroup.add(e);
-  }
-  if ((i / 4) % 2 === 0) {
-    const d = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 3.4), lineMat);
-    d.rotation.set(-Math.PI / 2, 0, -h);
-    d.position.set(mx, 0.01, mz);
-    worldGroup.add(d);
-  }
-}
-
-// Деревья группами и столбы (реже), по обочине
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
-const leavesMat = new THREE.MeshStandardMaterial({ color: 0x2f6b24, roughness: 0.85 });
-const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6 });
+// Деревья: billboard, поворот только вокруг вертикальной оси
 const treeGroups = [];
+const billboardTrees = [];
 for (let i = 0; i < centerline.length; i += 60) {
   const p = centerline[i];
   const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
   const side = (i / 60) % 2 === 0 ? 1 : -1;
-  const cx = p.x + side * nx * (ROAD_W / 2 + 7), cz = p.z + side * nz * (ROAD_W / 2 + 7);
+  const cx = p.x + side * nx * (HW + 7), cz = p.z + side * nz * (HW + 7);
   const grp = new THREE.Group();
   const count = 2 + ((i / 60) % 3);
   for (let k = 0; k < count; k++) {
     const sc = 0.8 + Math.random() * 0.6;
+    const tx = (k - count / 2) * 3;
+    const tz = (Math.random() - 0.5) * 3;
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * sc, 0.3 * sc, 2.3 * sc, 8), trunkMat);
-    tr.position.set((k - count / 2) * 3, 1.15 * sc, (Math.random() - 0.5) * 3);
-    const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8 * sc, 1), leavesMat);
-    cr.position.set(tr.position.x, 3.2 * sc, tr.position.z);
-    grp.add(tr, cr);
+    tr.position.set(tx, 1.15 * sc, tz);
+    grp.add(tr);
+    const mat = canopyMats[Math.random() < 0.5 ? 0 : 1];
+    const canopy = new THREE.Mesh(new THREE.PlaneGeometry(4 * sc, 4.6 * sc), mat);
+    canopy.position.set(tx, 3.2 * sc, tz);
+    canopy.userData.billboard = true;
+    grp.add(canopy);
+    billboardTrees.push(canopy);
   }
-  grp.position.set(cx, 0, cz);
+  grp.position.set(cx, p.y, cz);
   worldGroup.add(grp);
   treeGroups.push(grp);
   if ((i / 60) % 2 === 0) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5, 8), poleMat);
-    pole.position.set(p.x + side * nx * (ROAD_W / 2 + 2.4), 2.5, p.z + side * nz * (ROAD_W / 2 + 2.4));
+    pole.position.set(p.x + side * nx * (HW + 2.4), p.y + 2.5, p.z + side * nz * (HW + 2.4));
     worldGroup.add(pole);
   }
 }
 
-// Финиш: ограждение и жёлтая зона
+// Финиш
 const finishPt = centerAt(FINISH_DIST);
 {
   const bar = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W, 0.8, 0.2), barMat);
-  bar.position.set(finishPt.x, 0.4, finishPt.z);
+  bar.position.set(finishPt.x, finishPt.y + 0.4, finishPt.z);
   bar.rotation.y = -finishPt.heading;
   worldGroup.add(bar);
-  const zone = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W - 1, 12), finishMat);
-  zone.rotation.set(-Math.PI / 2, 0, -finishPt.heading);
-  zone.position.set(finishPt.x, 0.02, finishPt.z);
-  worldGroup.add(zone);
+  const fi = Math.floor(FINISH_DIST / STEP);
+  strip(fi - 1, fi + 1, -(HW - 0.5), HW - 0.5, 0.03, finishMat);
 }
 const FINISH_ZONE_HALF = 6;
 
 // ---------- МАШИНА ----------
 const car = new THREE.Group();
+car.rotation.order = 'YXZ';
 scene.add(car);
 const cabinWheelPivot = new THREE.Group();
 car.add(cabinWheelPivot);
 car.add(buildCabin(cabinWheelPivot));
 
 const maxSteerRad = THREE.MathUtils.degToRad(34);
-const TWO_PI = Math.PI * 2;
 const state = {
-  x: 0, z: 0, yaw: 0, vx: 0, vz: 0, steerAngle: 0,
+  x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, steerAngle: 0,
   dist: 0, lateral: 0,
   gear: 'N', engineRunning: true, stalled: false, rpm: 900, handbrake: true,
   totalMeters: 0, noStallMeters: 0, hitCooldown: 0,
   autoDrive: false, weather: 'clear-day', unit: 'kmh',
   shiftTimer: 0, finished: false, stallPoint: 0, steerMode: 'wheel'
 };
-{ const s = centerAt(0); state.x = s.x; state.z = s.z; state.yaw = s.heading; }
+{ const s = centerAt(0); state.x = s.x; state.z = s.z; state.y = s.y; state.yaw = s.heading; }
 const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false };
 const CLUTCH_BITE_START = 0.30, CLUTCH_BITE_END = 0.50, CLUTCH_SHIFT_MIN = 0.70, SHIFT_PAUSE = 0.4;
@@ -470,7 +526,7 @@ on(btnSoundEl, 'pointerdown', async (e) => {
 on(btnResetEl, 'pointerdown', (e) => {
   e.preventDefault();
   const s = centerAt(0);
-  Object.assign(state, { x: s.x, z: s.z, yaw: s.heading, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false,
+  Object.assign(state, { x: s.x, y: s.y, z: s.z, yaw: s.heading, pitch: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false,
     rpm: CAR_SPECS.vaz2107.idleRpm, handbrake: true, gear: 'N', shiftTimer: 0, dist: 0, lateral: 0,
     noStallMeters: 0, totalMeters: 0, finished: false, stallPoint: 0 });
   setText(topGearEl, 'N');
@@ -590,8 +646,9 @@ function stepPhysics(dt) {
   const driveForce = wheelDriveTorque / spec.wheelRadius;
   const rollingRes = 0.014 * spec.mass * 9.81 * Math.tanh(vForward * 4);
   const aeroDrag = 0.5 * 1.225 * spec.dragArea * vForward * Math.abs(vForward);
+  const slopeForce = spec.mass * 9.81 * centerAt(state.dist).grade;
   const brakeForce = totalBrake * spec.mass * 8.6;
-  let netForce = driveForce - rollingRes - aeroDrag;
+  let netForce = driveForce - rollingRes - aeroDrag - slopeForce;
   if (Math.abs(vForward) > 0.04) netForce -= Math.sign(vForward) * brakeForce;
   else if (brakeForce > Math.abs(driveForce)) { vForward = 0; netForce = 0; }
   vForward += (netForce / spec.mass) * dt;
@@ -609,7 +666,6 @@ function stepPhysics(dt) {
   state.vz = nFwdZ * vForward + nRightZ * vLateral;
   state.x += state.vx * dt; state.z += state.vz * dt;
 
-  // Привязка к оси дороги
   let bestI = Math.max(0, Math.floor(state.dist / STEP) - 5), bestD = Infinity;
   for (let i = bestI; i < Math.min(centerline.length, bestI + 40); i++) {
     const p = centerline[i];
@@ -621,7 +677,6 @@ function stepPhysics(dt) {
   const ax = Math.cos(axis.heading), az = Math.sin(axis.heading);
   state.lateral = (state.x - axis.x) * ax + (state.z - axis.z) * az;
 
-  // Невидимая стенка из деревьев по краю дороги
   const limit = ROAD_W / 2 - spec.width * 0.45 + 2.4;
   if (Math.abs(state.lateral) > limit) {
     const s = Math.sign(state.lateral);
@@ -638,7 +693,10 @@ function stepPhysics(dt) {
   const dDist = Math.hypot(state.x - prevX, state.z - prevZ);
   state.totalMeters += dDist;
 
-  // Финиш: парковка в жёлтой зоне
+  const here = centerAt(state.dist);
+  state.y = here.y;
+  state.pitch = Math.atan(here.grade);
+
   const toFinish = FINISH_DIST - state.dist;
   if (!state.finished && Math.abs(toFinish) < FINISH_ZONE_HALF && Math.abs(state.lateral) < ROAD_W / 2) {
     if (!state.engineRunning && state.gear === 'N' && state.handbrake) {
@@ -647,17 +705,29 @@ function stepPhysics(dt) {
     }
   }
 
-  car.position.set(state.x, 0, state.z);
-  car.rotation.y = state.yaw;
-  cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, 1.12, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
-  cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, 1.02, state.z - 0.30 * nRightZ + nFwdZ * 24);
-  rearCam.position.set(state.x, 1.32, state.z);
-  rearCam.lookAt(state.x - nFwdX * 30, 1.05, state.z - nFwdZ * 30);
-  const lm = new THREE.Vector3(state.x - 0.96 * nRightX + 0.45 * nFwdX, 1.02, state.z - 0.96 * nRightZ + 0.45 * nFwdZ);
-  leftCam.position.copy(lm);
-  leftCam.lookAt(lm.x - nFwdX * 28 - nRightX * 3, 0.88, lm.z - nFwdZ * 28 - nRightZ * 3);
+  car.position.set(state.x, state.y, state.z);
+  car.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
 
-  // Счётчик 10 км от точки последней остановки
+  cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, state.y + 1.12, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
+  cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, state.y + 1.02, state.z - 0.30 * nRightZ + nFwdZ * 24);
+  rearCam.position.set(state.x, state.y + 1.32, state.z);
+  rearCam.lookAt(state.x - nFwdX * 30, state.y + 1.05, state.z - nFwdZ * 30);
+  const lm = new THREE.Vector3(state.x - 0.96 * nRightX + 0.45 * nFwdX, state.y + 1.02, state.z - 0.96 * nRightZ + 0.45 * nFwdZ);
+  leftCam.position.copy(lm);
+  leftCam.lookAt(lm.x - nFwdX * 28 - nRightX * 3, state.y + 0.88, lm.z - nFwdZ * 28 - nRightZ * 3);
+
+  // Billboard: деревья поворачиваются только вокруг вертикальной оси к камере
+  if (settings.trees !== 'Выкл') {
+    for (const t of billboardTrees) {
+      const wp = new THREE.Vector3();
+      t.getWorldPosition(wp);
+      const dx = cabinCam.position.x - wp.x;
+      const dz = cabinCam.position.z - wp.z;
+      const parentY = t.parent.rotation.y;
+      t.rotation.set(0, Math.atan2(dx, dz) - parentY, 0);
+    }
+  }
+
   state.noStallMeters = state.engineRunning ? Math.max(0, state.dist - state.stallPoint) : 0;
 
   const speedMs = Math.hypot(state.vx, state.vz);

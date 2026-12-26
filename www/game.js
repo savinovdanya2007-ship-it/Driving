@@ -1,9 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildCabin } from './cabin.js';
 import { initEngineAudio, updateEngineAudio, setEngineSoundEnabled, getEngineAudio } from './engine-audio.js';
 
+// ---------- КОНСТАНТЫ МАШИНЫ И КАБИНЫ ----------
 const TWO_PI = Math.PI * 2;
+const CAR_LENGTH = 4.1;          // целевая длина модели, м
+const STEER_AXIS = 'z';          // ось вращения руля в локальных координатах пивота
+const STEER_SIGN = 1;            // поменяй на -1, если руль крутится не в ту сторону
+const MODEL_FLIP = false;        // true, если машина едет задом
+const CABIN_EYE = { side: -0.32, fwd: 0.15, up: 1.12 }; // глаза водителя относительно центра машины
+
 const $ = (id) => document.getElementById(id);
 const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
 const setText = (el, t) => { if (el) el.textContent = t; };
@@ -139,18 +145,17 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.Doubl
 const finishMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
 const barMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
 const hillMat = new THREE.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.95 });
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
-const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6 });
 
 applyFileTex(roadMat, 'asphalt.jpg');
 applyFileTex(grassMat, 'grass.jpg');
 
-const canopyMats = [
+// Деревья: два вида, каждый — одна плоскость с целым деревом (billboard)
+const treeMats = [
   new THREE.MeshStandardMaterial({ map: canopyFallbackTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
   new THREE.MeshStandardMaterial({ map: canopyFallbackTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 })
 ];
-applyFileTex(canopyMats[0], 'tree1.png');
-applyFileTex(canopyMats[1], 'tree2.png');
+applyFileTex(treeMats[0], 'tree1.png');
+applyFileTex(treeMats[1], 'tree2.png');
 
 // ---------- ДОРОГА 10 КМ С ПОВОРОТАМИ И УКЛОНАМИ ----------
 const ROAD_W = 9.6;
@@ -158,6 +163,7 @@ const ROAD_LEN = 10000;
 const STEP = 5;
 const FINISH_DIST = ROAD_LEN;
 const GRASS_HALF = 600;
+const HW = ROAD_W / 2;
 
 const TURNS = [
   [400, 0], [300, 15], [250, 0], [350, -35], [300, 0], [200, 80], [400, 0],
@@ -167,9 +173,10 @@ const TURNS = [
   [300, 0], [400, -25], [250, 10], [350, 0], [300, -70], [250, 0], [400, 20], [300, 0]
 ];
 
+// Уклоны: два уровня, +6% и +8%, между ними ровные участки
 const GRADE_PATTERN = [
-  [250, 0.04], [250, 0], [250, -0.04], [250, 0],
-  [300, 0.06], [300, 0], [300, -0.06], [300, 0]
+  [300, 0.06], [250, 0], [300, -0.06], [200, 0],
+  [300, 0.08], [250, 0], [300, -0.08], [200, 0]
 ];
 const GRADE_PERIOD = GRADE_PATTERN.reduce((s, [len]) => s + len, 0);
 function rawGradeAt(d) {
@@ -243,8 +250,6 @@ function strip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
 }
 
 const LAST = centerline.length - 1;
-const HW = ROAD_W / 2;
-
 strip(0, LAST, -HW, HW, 0.01, roadMat);
 strip(0, LAST, -GRASS_HALF, GRASS_HALF, -0.03, grassMat);
 strip(0, LAST, HW, HW + 0.3, 0.14, kerbMat);
@@ -268,38 +273,24 @@ for (let i = 0; i < centerline.length; i += 150) {
   worldGroup.add(hill);
 }
 
-// Деревья: billboard, поворот только вокруг вертикальной оси
-const treeGroups = [];
-const billboardTrees = [];
-for (let i = 0; i < centerline.length; i += 60) {
+// Деревья-billboard у обочины: одна линия, два вида вперемешку, разный размер
+const billboards = [];
+const treeKinds = [
+  { mat: treeMats[0], h: 8 },
+  { mat: treeMats[1], h: 6 }
+];
+for (let i = 0; i < centerline.length; i += 9) {
   const p = centerline[i];
   const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
-  const side = (i / 60) % 2 === 0 ? 1 : -1;
-  const cx = p.x + side * nx * (HW + 7), cz = p.z + side * nz * (HW + 7);
-  const grp = new THREE.Group();
-  const count = 2 + ((i / 60) % 3);
-  for (let k = 0; k < count; k++) {
-    const sc = 0.8 + Math.random() * 0.6;
-    const tx = (k - count / 2) * 3;
-    const tz = (Math.random() - 0.5) * 3;
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * sc, 0.3 * sc, 2.3 * sc, 8), trunkMat);
-    tr.position.set(tx, 1.15 * sc, tz);
-    grp.add(tr);
-    const mat = canopyMats[Math.random() < 0.5 ? 0 : 1];
-    const canopy = new THREE.Mesh(new THREE.PlaneGeometry(4 * sc, 4.6 * sc), mat);
-    canopy.position.set(tx, 3.2 * sc, tz);
-    canopy.userData.billboard = true;
-    grp.add(canopy);
-    billboardTrees.push(canopy);
-  }
-  grp.position.set(cx, p.y, cz);
-  worldGroup.add(grp);
-  treeGroups.push(grp);
-  if ((i / 60) % 2 === 0) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5, 8), poleMat);
-    pole.position.set(p.x + side * nx * (HW + 2.4), p.y + 2.5, p.z + side * nz * (HW + 2.4));
-    worldGroup.add(pole);
-  }
+  const idx = Math.floor(i / 9);
+  const side = idx % 2 === 0 ? 1 : -1;
+  const kind = treeKinds[idx % 2];
+  const h = kind.h * (0.92 + Math.random() * 0.16);
+  const off = HW + 4 + Math.random() * 2;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * h, h), kind.mat);
+  mesh.position.set(p.x + side * nx * off, p.y + h / 2, p.z + side * nz * off);
+  worldGroup.add(mesh);
+  billboards.push(mesh);
 }
 
 // Финиш
@@ -314,13 +305,69 @@ const finishPt = centerAt(FINISH_DIST);
 }
 const FINISH_ZONE_HALF = 6;
 
-// ---------- МАШИНА ----------
+// ---------- МАШИНА (car.glb) ----------
 const car = new THREE.Group();
 car.rotation.order = 'YXZ';
 scene.add(car);
-const cabinWheelPivot = new THREE.Group();
-car.add(cabinWheelPivot);
-car.add(buildCabin(cabinWheelPivot));
+const carRoot = new THREE.Group();
+car.add(carRoot);
+
+let steerPivot = null;
+let carReady = false;
+
+function findNodeByName(node, name) {
+  if (node.name === name) return node;
+  for (const ch of node.children) {
+    const r = findNodeByName(ch, name);
+    if (r) return r;
+  }
+  return null;
+}
+
+// Руль: вращаем группу Steerwheel вокруг её собственной оси через пивот в её центре
+function setupSteerWheel(root) {
+  const sw = findNodeByName(root, 'Steerwheel');
+  if (!sw || !sw.parent) { console.warn('Не найдена группа Steerwheel'); return null; }
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(sw);
+  const centerW = box.getCenter(new THREE.Vector3());
+  const localC = sw.parent.worldToLocal(centerW.clone());
+  const pivot = new THREE.Group();
+  pivot.position.copy(localC);
+  sw.parent.add(pivot);
+  pivot.attach(sw);
+  return pivot;
+}
+
+new GLTFLoader().load(
+  './assets/car.glb',
+  (gltf) => {
+    const model = gltf.scene;
+    console.log('car.glb исходный scale', model.scale.toArray());
+    model.updateMatrixWorld(true);
+    let box = new THREE.Box3().setFromObject(model);
+    let size = box.getSize(new THREE.Vector3());
+    if (size.x > size.z) model.rotation.y = Math.PI / 2;
+    model.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(model);
+    size = box.getSize(new THREE.Vector3());
+    const k = CAR_LENGTH / (Math.max(size.x, size.z) || 1);
+    model.scale.multiplyScalar(k);
+    model.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(model);
+    const c = box.getCenter(new THREE.Vector3());
+    model.position.x -= c.x;
+    model.position.z -= c.z;
+    model.position.y -= box.min.y;
+    if (MODEL_FLIP) model.rotation.y += Math.PI;
+    model.updateMatrixWorld(true);
+    carRoot.add(model);
+    steerPivot = setupSteerWheel(model);
+    carReady = true;
+  },
+  undefined,
+  (e) => { console.warn('car.glb не загрузился', e); }
+);
 
 const maxSteerRad = THREE.MathUtils.degToRad(34);
 const state = {
@@ -329,12 +376,94 @@ const state = {
   gear: 'N', engineRunning: true, stalled: false, rpm: 900, handbrake: true,
   totalMeters: 0, noStallMeters: 0, hitCooldown: 0,
   autoDrive: false, weather: 'clear-day', unit: 'kmh',
-  shiftTimer: 0, finished: false, stallPoint: 0, steerMode: 'wheel'
+  shiftTimer: 0, finished: false, stallPoint: 0, steerMode: 'wheel',
+  signal: 'off', speedMs: 0
 };
 { const s = centerAt(0); state.x = s.x; state.z = s.z; state.y = s.y; state.yaw = s.heading; }
 const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false };
 const CLUTCH_BITE_START = 0.30, CLUTCH_BITE_END = 0.50, CLUTCH_SHIFT_MIN = 0.70, SHIFT_PAUSE = 0.4;
+
+// ---------- 2D-ПРИБОРКА (HUD поверх интерьера) ----------
+const hudRoot = document.querySelector('#game-root .hud');
+const dash = document.createElement('canvas');
+dash.width = 560; dash.height = 190;
+dash.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,46vw);height:auto;border-radius:12px;pointer-events:auto;';
+if (hudRoot) hudRoot.appendChild(dash);
+const dctx = dash.getContext('2d');
+let blinkOn = true, blinkT = 0;
+on(dash, 'pointerdown', (e) => {
+  e.preventDefault();
+  const r = dash.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (dash.width / r.width);
+  if (x < 110) state.signal = state.signal === 'left' ? 'off' : 'left';
+  else if (x > 450) state.signal = state.signal === 'right' ? 'off' : 'right';
+});
+
+function drawGauge(cx, cy, r, val, max, major, labelUnit, redFrom) {
+  const A0 = 0.75 * Math.PI, SW = 1.5 * Math.PI;
+  const ctx = dctx;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TWO_PI);
+  ctx.fillStyle = '#0c0c0c'; ctx.fill();
+  ctx.strokeStyle = '#3f3f46'; ctx.lineWidth = 2; ctx.stroke();
+  if (redFrom != null) {
+    ctx.beginPath(); ctx.arc(cx, cy, r - 6, A0 + SW * redFrom / max, A0 + SW);
+    ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 4; ctx.stroke();
+  }
+  ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let v = 0; v <= max + 0.001; v += major) {
+    const a = A0 + SW * v / max;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    ctx.beginPath();
+    ctx.moveTo(cx + ca * (r - 6), cy + sa * (r - 6));
+    ctx.lineTo(cx + ca * (r - 14), cy + sa * (r - 14));
+    ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#e5e7eb';
+    ctx.fillText(String(Math.round(v)), cx + ca * (r - 26), cy + sa * (r - 26));
+  }
+  const v = THREE.MathUtils.clamp(val, 0, max);
+  const na = A0 + SW * v / max;
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(na) * (r - 10), cy + Math.sin(na) * (r - 10));
+  ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 5, 0, TWO_PI); ctx.fillStyle = '#fb923c'; ctx.fill();
+  ctx.font = 'bold 11px monospace'; ctx.fillStyle = '#9ca3af';
+  ctx.fillText(labelUnit, cx, cy + r * 0.5);
+}
+
+function drawDash(speedKmh, rpm, gear, handbrake, signal) {
+  const ctx = dctx, W = dash.width, H = dash.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2);
+
+  const mph = state.unit === 'mph';
+  const shownSpeed = mph ? speedKmh / 1.60934 : speedKmh;
+  drawGauge(150, 100, 78, shownSpeed, mph ? 100 : 160, mph ? 10 : 20, mph ? 'mph' : 'км/ч', null);
+  drawGauge(410, 100, 78, rpm / 1000, 7, 1, 'x1000', 6);
+
+  // Передача
+  const gearColor = gear === 'N' ? '#22c55e' : gear === 'R' ? '#ef4444' : '#38bdf8';
+  ctx.font = 'bold 64px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = gearColor; ctx.fillText(gear, 280, 62);
+  ctx.font = 'bold 22px monospace'; ctx.fillStyle = '#fbbf24';
+  ctx.fillText(String(Math.round(shownSpeed)), 280, 118);
+
+  // Ручник (P)
+  ctx.beginPath(); ctx.arc(280, 158, 14, 0, TWO_PI);
+  ctx.fillStyle = handbrake ? '#7f1d1d' : '#1a1a1a'; ctx.fill();
+  ctx.strokeStyle = handbrake ? '#ef4444' : '#3f3f46'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.font = 'bold 14px monospace'; ctx.fillStyle = handbrake ? '#fecaca' : '#52525b';
+  ctx.fillText('P', 280, 159);
+
+  // Поворотники (мигают при активации, тап по стрелке включает/выключает)
+  const leftOn = signal === 'left' && blinkOn;
+  const rightOn = signal === 'right' && blinkOn;
+  ctx.beginPath(); ctx.moveTo(62, 18); ctx.lineTo(30, 30); ctx.lineTo(62, 42); ctx.closePath();
+  ctx.fillStyle = leftOn ? '#fbbf24' : '#3f3f46'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(498, 18); ctx.lineTo(530, 30); ctx.lineTo(498, 42); ctx.closePath();
+  ctx.fillStyle = rightOn ? '#fbbf24' : '#3f3f46'; ctx.fill();
+}
 
 // ---------- DOM ----------
 const homeScreenEl = $('home-screen');
@@ -367,7 +496,7 @@ function applyEnvironmentSettings() {
   const fogFar = state.weather === 'fog' ? 95 : q.fogFar;
   scene.fog = new THREE.Fog(scene.background.getHex(), fogNear, fogFar);
   const treesOn = settings.trees !== 'Выкл';
-  treeGroups.forEach((t) => { t.visible = treesOn; });
+  billboards.forEach((t) => { t.visible = treesOn; });
   rearCanvas.style.display = q.mirrors ? 'block' : 'none';
   leftCanvas.style.display = q.mirrors ? 'block' : 'none';
   setText(topUnitEl, state.unit === 'mph' ? 'mph' : 'км/ч');
@@ -528,7 +657,7 @@ on(btnResetEl, 'pointerdown', (e) => {
   const s = centerAt(0);
   Object.assign(state, { x: s.x, y: s.y, z: s.z, yaw: s.heading, pitch: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false,
     rpm: CAR_SPECS.vaz2107.idleRpm, handbrake: true, gear: 'N', shiftTimer: 0, dist: 0, lateral: 0,
-    noStallMeters: 0, totalMeters: 0, finished: false, stallPoint: 0 });
+    noStallMeters: 0, totalMeters: 0, finished: false, stallPoint: 0, signal: 'off' });
   setText(topGearEl, 'N');
   gearNodes.forEach((n) => n.classList.toggle('active', n.dataset.gear === 'N'));
   snapKnobToGear('N'); syncEngineAndBrakeButtons();
@@ -580,6 +709,8 @@ function stepPhysics(dt) {
   state.hitCooldown = Math.max(0, state.hitCooldown - dt);
   state.shiftTimer = Math.max(0, state.shiftTimer - dt);
   tempHintTimer = Math.max(0, tempHintTimer - dt);
+  blinkT += dt;
+  if (blinkT > 0.45) { blinkT = 0; blinkOn = !blinkOn; }
 
   if (state.autoDrive) {
     const target = THREE.MathUtils.clamp(-state.lateral * 0.12 - state.yaw * 0.9, -maxSteerRad * 0.35, maxSteerRad * 0.35);
@@ -590,8 +721,9 @@ function stepPhysics(dt) {
     else if (keyInput.right && !keyInput.left) state.steerAngle = Math.max(-maxSteerRad, state.steerAngle - sp * dt);
   }
 
+  // Руль в модели и визуальный поворот кнопочного/джойстик-руля
   const wheelVisualRot = (state.steerAngle / maxSteerRad) * THREE.MathUtils.degToRad(380);
-  cabinWheelPivot.rotation.z = wheelVisualRot;
+  if (steerPivot) steerPivot.rotation[STEER_AXIS] = STEER_SIGN * wheelVisualRot;
   if (wheelOverlay) wheelOverlay.style.transform = `rotate(${-THREE.MathUtils.radToDeg(wheelVisualRot)}deg)`;
 
   const clutchPos = pedals.clutch;
@@ -646,6 +778,7 @@ function stepPhysics(dt) {
   const driveForce = wheelDriveTorque / spec.wheelRadius;
   const rollingRes = 0.014 * spec.mass * 9.81 * Math.tanh(vForward * 4);
   const aeroDrag = 0.5 * 1.225 * spec.dragArea * vForward * Math.abs(vForward);
+  // Уклон: подъём тормозит, спуск разгоняет. mass × g × sin(уклон), отдельным слагаемым
   const slopeForce = spec.mass * 9.81 * centerAt(state.dist).grade;
   const brakeForce = totalBrake * spec.mass * 8.6;
   let netForce = driveForce - rollingRes - aeroDrag - slopeForce;
@@ -708,33 +841,38 @@ function stepPhysics(dt) {
   car.position.set(state.x, state.y, state.z);
   car.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
 
-  cabinCam.position.set(state.x - 0.30 * nRightX + 0.10 * nFwdX, state.y + 1.12, state.z - 0.30 * nRightZ + 0.10 * nFwdZ);
-  cabinCam.lookAt(state.x - 0.30 * nRightX + nFwdX * 24, state.y + 1.02, state.z - 0.30 * nRightZ + nFwdZ * 24);
+  // Камера внутри кабины модели, на уровне глаз водителя
+  const eyeX = state.x + nRightX * CABIN_EYE.side + nFwdX * CABIN_EYE.fwd;
+  const eyeZ = state.z + nRightZ * CABIN_EYE.side + nFwdZ * CABIN_EYE.fwd;
+  const eyeY = state.y + CABIN_EYE.up;
+  cabinCam.position.set(eyeX, eyeY, eyeZ);
+  cabinCam.lookAt(eyeX + nFwdX * 24, eyeY - 0.1, eyeZ + nFwdZ * 24);
   rearCam.position.set(state.x, state.y + 1.32, state.z);
   rearCam.lookAt(state.x - nFwdX * 30, state.y + 1.05, state.z - nFwdZ * 30);
   const lm = new THREE.Vector3(state.x - 0.96 * nRightX + 0.45 * nFwdX, state.y + 1.02, state.z - 0.96 * nRightZ + 0.45 * nFwdZ);
   leftCam.position.copy(lm);
   leftCam.lookAt(lm.x - nFwdX * 28 - nRightX * 3, state.y + 0.88, lm.z - nFwdZ * 28 - nRightZ * 3);
 
-  // Billboard: деревья поворачиваются только вокруг вертикальной оси к камере
+  // Billboard: каждое дерево поворачивается только вокруг вертикальной оси к камере
   if (settings.trees !== 'Выкл') {
-    for (const t of billboardTrees) {
-      const wp = new THREE.Vector3();
-      t.getWorldPosition(wp);
-      const dx = cabinCam.position.x - wp.x;
-      const dz = cabinCam.position.z - wp.z;
-      const parentY = t.parent.rotation.y;
-      t.rotation.set(0, Math.atan2(dx, dz) - parentY, 0);
+    for (const t of billboards) {
+      const dx = cabinCam.position.x - t.position.x;
+      const dz = cabinCam.position.z - t.position.z;
+      t.rotation.set(0, Math.atan2(dx, dz), 0);
     }
   }
 
   state.noStallMeters = state.engineRunning ? Math.max(0, state.dist - state.stallPoint) : 0;
 
   const speedMs = Math.hypot(state.vx, state.vz);
-  setText(topSpeedEl, Math.round(state.unit === 'mph' ? speedMs * 2.23694 : speedMs * 3.6));
+  state.speedMs = speedMs;
+  const speedKmh = speedMs * 3.6;
+  setText(topSpeedEl, Math.round(state.unit === 'mph' ? speedMs * 2.23694 : speedKmh));
   if (rpmFillEl) rpmFillEl.style.width = `${Math.min(100, (Math.round(state.rpm) / spec.redlineRpm) * 100)}%`;
   setText(statDistEl, `${(state.dist / 1000).toFixed(1)} / 10.0 км`);
   setText(statNoStallEl, `Без заглохания ${(state.noStallMeters / 1000).toFixed(1)} / 10.0 км`);
+
+  drawDash(speedKmh, state.rpm, state.gear, state.handbrake, state.signal);
 
   updateEngineAudio(state.rpm, throttle, state.engineRunning, spec.redlineRpm);
 

@@ -8,8 +8,11 @@ const CAR_LENGTH = 4.1;
 const STEER_AXIS = 'z';
 const STEER_SIGN = 1;
 const MODEL_FLIP = false;
-// Глаза водителя в локальных координатах машины: side (+право/-лево), up (над полом), fwd (вперёд от центра)
-const CABIN_EYE = { side: -0.32, up: 1.12, fwd: 0.15 };
+// Запасная позиция глаз, если руль Steerwheel не найден (локальные координаты машины)
+const CABIN_EYE_FALLBACK = { x: -0.32, y: 1.2, z: 0.3 };
+const EYE_HEIGHT = 1.2;          // высота глаз над полом кабины
+const EYE_BACK_OFFSET = 0.3;     // водитель сидит чуть позади рулевой колонки
+const HUD_SCALE_W = 'min(286px,30vw)';
 
 const $ = (id) => document.getElementById(id);
 const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
@@ -305,15 +308,15 @@ const finishPt = centerAt(FINISH_DIST);
 const FINISH_ZONE_HALF = 6;
 
 // ---------- МАШИНА (car.glb) ----------
-// Всё, что относится к машине, живёт в группе car: кузов, салон, руль, стёкла и камера кабины
+// Всё машинное живёт в группе car: кузов, салон, руль, стёкла и камера кабины
 const car = new THREE.Group();
 car.rotation.order = 'YXZ';
 scene.add(car);
 const carRoot = new THREE.Group();
 car.add(carRoot);
 
-// Камера кабины — дочерний объект машины, поэтому едет вместе с ней
-cabinCam.position.set(CABIN_EYE.side, CABIN_EYE.up, -CABIN_EYE.fwd);
+// Камера кабины — дочерний объект машины
+cabinCam.position.set(CABIN_EYE_FALLBACK.x, CABIN_EYE_FALLBACK.y, CABIN_EYE_FALLBACK.z);
 cabinCam.rotation.set(0, 0, 0);
 car.add(cabinCam);
 
@@ -343,7 +346,17 @@ function setupSteerWheel(root) {
   return pivot;
 }
 
-// Прозрачные стёкла: меши с Glass / Window / Stekl в имени или материале
+// Ставим камеру строго в точку водителя: позади руля, на высоте глаз
+function placeDriverCamera() {
+  if (!steerPivot) return;
+  car.updateMatrixWorld(true);
+  const wp = steerPivot.getWorldPosition(new THREE.Vector3());
+  const lp = car.worldToLocal(wp);
+  cabinCam.position.set(lp.x, EYE_HEIGHT, lp.z + EYE_BACK_OFFSET);
+  cabinCam.rotation.set(-0.04, 0, 0);
+}
+
+// Прозрачные стёкла
 function makeGlassTransparent(root) {
   const re = /glass|window|stekl|стекл/i;
   root.traverse((o) => {
@@ -351,7 +364,7 @@ function makeGlassTransparent(root) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     const isGlass = re.test(o.name) || mats.some((m) => re.test(m.name || ''));
     if (!isGlass) return;
-    o.material = mats.map((m) => {
+    const cloned = mats.map((m) => {
       const c = m.clone();
       c.transparent = true;
       c.opacity = 0.25;
@@ -360,7 +373,7 @@ function makeGlassTransparent(root) {
       c.needsUpdate = true;
       return c;
     });
-    if (!Array.isArray(o.material)) o.material = o.material[0];
+    o.material = Array.isArray(o.material) ? cloned : cloned[0];
     o.renderOrder = 2;
   });
 }
@@ -389,6 +402,7 @@ new GLTFLoader().load(
     carRoot.add(model);
     makeGlassTransparent(model);
     steerPivot = setupSteerWheel(model);
+    placeDriverCamera();
     carReady = true;
   },
   undefined,
@@ -410,11 +424,11 @@ const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false };
 const CLUTCH_BITE_START = 0.30, CLUTCH_BITE_END = 0.50, CLUTCH_SHIFT_MIN = 0.70, SHIFT_PAUSE = 0.4;
 
-// ---------- 2D-ПРИБОРКА (HUD, не трогаем кроме бага с числом) ----------
+// ---------- 2D-ПРИБОРКА (HUD, уменьшена по масштабу контейнера) ----------
 const hudRoot = document.querySelector('#game-root .hud');
 const dash = document.createElement('canvas');
 dash.width = 560; dash.height = 190;
-dash.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,46vw);height:auto;border-radius:12px;pointer-events:auto;';
+dash.style.cssText = `position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:${HUD_SCALE_W};height:auto;border-radius:12px;pointer-events:auto;`;
 if (hudRoot) hudRoot.appendChild(dash);
 const dctx = dash.getContext('2d');
 let blinkOn = true, blinkT = 0;
@@ -468,19 +482,16 @@ function drawDash(speedKmh, rpm, gear, handbrake, signal) {
   drawGauge(150, 100, 78, shownSpeed, mph ? 100 : 160, mph ? 10 : 20, mph ? 'mph' : 'км/ч', null);
   drawGauge(410, 100, 78, rpm / 1000, 7, 1, 'x1000', 6);
 
-  // Передача (только буква, без лишних цифр)
   const gearColor = gear === 'N' ? '#22c55e' : gear === 'R' ? '#ef4444' : '#38bdf8';
   ctx.font = 'bold 64px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = gearColor; ctx.fillText(gear, 280, 80);
 
-  // Ручник (P)
   ctx.beginPath(); ctx.arc(280, 158, 14, 0, TWO_PI);
   ctx.fillStyle = handbrake ? '#7f1d1d' : '#1a1a1a'; ctx.fill();
   ctx.strokeStyle = handbrake ? '#ef4444' : '#3f3f46'; ctx.lineWidth = 2; ctx.stroke();
   ctx.font = 'bold 14px monospace'; ctx.fillStyle = handbrake ? '#fecaca' : '#52525b';
   ctx.fillText('P', 280, 159);
 
-  // Поворотники
   const leftOn = signal === 'left' && blinkOn;
   const rightOn = signal === 'right' && blinkOn;
   ctx.beginPath(); ctx.moveTo(62, 18); ctx.lineTo(30, 30); ctx.lineTo(62, 42); ctx.closePath();
@@ -861,18 +872,15 @@ function stepPhysics(dt) {
     }
   }
 
-  // Машина целиком: кузов, салон, руль, стёкла и камера кабины движутся вместе
   car.position.set(state.x, state.y, state.z);
   car.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
 
-  // Зеркала остаются в мире
   rearCam.position.set(state.x, state.y + 1.32, state.z);
   rearCam.lookAt(state.x - nFwdX * 30, state.y + 1.05, state.z - nFwdZ * 30);
   const lm = new THREE.Vector3(state.x - 0.96 * nRightX + 0.45 * nFwdX, state.y + 1.02, state.z - 0.96 * nRightZ + 0.45 * nFwdZ);
   leftCam.position.copy(lm);
   leftCam.lookAt(lm.x - nFwdX * 28 - nRightX * 3, state.y + 0.88, lm.z - nFwdZ * 28 - nRightZ * 3);
 
-  // Billboard: каждое дерево поворачивается только вокруг вертикальной оси к камере
   if (settings.trees !== 'Выкл') {
     cabinCam.getWorldPosition(_tmpV);
     for (const t of billboards) {

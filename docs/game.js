@@ -8,10 +8,9 @@ const CAR_LENGTH = 4.1;
 const STEER_AXIS = 'z';
 const STEER_SIGN = 1;
 const MODEL_FLIP = false;
-// Запасная позиция глаз, если руль Steerwheel не найден (локальные координаты машины)
-const CABIN_EYE_FALLBACK = { x: -0.32, y: 1.2, z: 0.3 };
-const EYE_HEIGHT = 1.2;          // высота глаз над полом кабины
-const EYE_BACK_OFFSET = 0.3;     // водитель сидит чуть позади рулевой колонки
+// Глаза водителя в локальных координатах машины (метры):
+// x: влево от центра (отрицательное = влево), y: над полом кабины, z: назад от центра (положительное = назад)
+const DRIVER_EYE = { x: -0.4, y: 1.2, z: 0.6 };
 const HUD_SCALE_W = 'min(286px,30vw)';
 
 const $ = (id) => document.getElementById(id);
@@ -315,8 +314,8 @@ scene.add(car);
 const carRoot = new THREE.Group();
 car.add(carRoot);
 
-// Камера кабины — дочерний объект машины
-cabinCam.position.set(CABIN_EYE_FALLBACK.x, CABIN_EYE_FALLBACK.y, CABIN_EYE_FALLBACK.z);
+// Камера кабины — дочерний объект машины, смотрит по её локальной оси вперёд (-Z)
+cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
 cabinCam.rotation.set(0, 0, 0);
 car.add(cabinCam);
 
@@ -346,14 +345,10 @@ function setupSteerWheel(root) {
   return pivot;
 }
 
-// Ставим камеру строго в точку водителя: позади руля, на высоте глаз
+// Фиксированная позиция водителя в локальных координатах машины, взгляд строго вперёд
 function placeDriverCamera() {
-  if (!steerPivot) return;
-  car.updateMatrixWorld(true);
-  const wp = steerPivot.getWorldPosition(new THREE.Vector3());
-  const lp = car.worldToLocal(wp);
-  cabinCam.position.set(lp.x, EYE_HEIGHT, lp.z + EYE_BACK_OFFSET);
-  cabinCam.rotation.set(-0.04, 0, 0);
+  cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
+  cabinCam.rotation.set(0, 0, 0);
 }
 
 // Прозрачные стёкла

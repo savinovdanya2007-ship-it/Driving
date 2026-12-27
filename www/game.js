@@ -9,10 +9,13 @@ const STEER_AXIS = 'z';
 const STEER_SIGN = 1;
 const MODEL_FLIP = true;
 // Позиция водителя в локальных координатах машины (метры). X влево, Y высота глаз, Z назад/вперёд.
-const DRIVER_EYE = { x: 0.55, y: 2.05, z: 0.55 };   // PLACEHOLDER
+const DRIVER_EYE = { x: 0.55, y: 2.05, z: 0.55 };
 // Точка взгляда вперёд через лобовое стекло
-const DRIVER_LOOK = { x: 0.55, y: 1.9, z: 5.0 };    // PLACEHOLDER
+const DRIVER_LOOK = { x: 0.55, y: 1.9, z: 5.0 };
 const DRIVER_NEAR = 0.08;
+const DRIVER_FOV = 70;
+const DEV_STEP_POS = 0.1;
+const DEV_STEP_ROT = THREE.MathUtils.degToRad(5);
 const HUD_SCALE_W = 'min(286px,30vw)';
 
 const $ = (id) => document.getElementById(id);
@@ -85,7 +88,7 @@ const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.5);
 sunLight.position.set(45, 70, 35);
 scene.add(sunLight);
 
-const cabinCam = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, DRIVER_NEAR, 340);
+const cabinCam = new THREE.PerspectiveCamera(DRIVER_FOV, window.innerWidth / window.innerHeight, DRIVER_NEAR, 340);
 const rearCam = new THREE.PerspectiveCamera(52, 152 / 44, 0.2, 190);
 const leftCam = new THREE.PerspectiveCamera(54, 108 / 56, 0.2, 190);
 const worldGroup = new THREE.Group();
@@ -309,7 +312,6 @@ const finishPt = centerAt(FINISH_DIST);
 const FINISH_ZONE_HALF = 6;
 
 // ---------- МАШИНА (car.glb) ----------
-// Всё машинное живёт в группе car: кузов, салон, руль, стёкла и камера кабины
 const car = new THREE.Group();
 car.rotation.order = 'YXZ';
 scene.add(car);
@@ -347,7 +349,7 @@ function setupSteerWheel(root) {
   return pivot;
 }
 
-// Позиция водителя и взгляд строго вперёд через лобовое стекло (локальные координаты машины)
+// Базовая позиция водителя и взгляд вперёд (локальные координаты машины)
 function placeDriverCamera() {
   cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
   cabinCam.lookAt(DRIVER_LOOK.x, DRIVER_LOOK.y, DRIVER_LOOK.z);
@@ -379,7 +381,6 @@ new GLTFLoader().load(
   './assets/car.glb',
   (gltf) => {
     const model = gltf.scene;
-    console.log('model.scale', model.scale.toArray());
     model.updateMatrixWorld(true);
     let box = new THREE.Box3().setFromObject(model);
     let size = box.getSize(new THREE.Vector3());
@@ -421,6 +422,91 @@ const state = {
 const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false };
 const CLUTCH_BITE_START = 0.30, CLUTCH_BITE_END = 0.50, CLUTCH_SHIFT_MIN = 0.70, SHIFT_PAUSE = 0.4;
+
+// ---------- DEV-РЕЖИМ: УПРАВЛЕНИЕ КАМЕРОЙ ----------
+// Меняет только локальную позицию/поворот cabinCam относительно car
+const devCam = { fov: DRIVER_FOV };
+const devRot = { x: 0, y: 0, z: 0 }; // локальный поворот камеры (углы в радианах)
+
+function applyDevCam() {
+  cabinCam.rotation.set(devRot.x, devRot.y, devRot.z, 'YXZ');
+  cabinCam.fov = devCam.fov;
+  cabinCam.updateProjectionMatrix();
+  updateDevReadout();
+}
+
+function resetDevCam() {
+  devRot.x = 0; devRot.y = 0; devRot.z = 0;
+  devCam.fov = DRIVER_FOV;
+  cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
+  cabinCam.lookAt(DRIVER_LOOK.x, DRIVER_LOOK.y, DRIVER_LOOK.z);
+  // lookAt задаёт rotation, поэтому синхронизируем devRot с результатом
+  devRot.x = cabinCam.rotation.x; devRot.y = cabinCam.rotation.y; devRot.z = cabinCam.rotation.z;
+  applyDevCam();
+}
+
+const devPanel = document.createElement('div');
+devPanel.id = 'dev-panel';
+devPanel.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:500;background:rgba(0,0,0,.88);border:1px solid #444;border-radius:12px;padding:8px;color:#e5e7eb;font:12px monospace;display:none;width:260px;max-height:80vh;overflow:auto;';
+devPanel.innerHTML = `
+  <div id="dev-readout" style="white-space:pre;margin-bottom:6px;color:#fde68a;"></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px;">
+    <span></span><button data-pos="z" data-d="1" class="dev-b">⬆ Вперёд</button><span></span>
+    <button data-pos="x" data-d="1" class="dev-b">⬅ Влево</button><button data-pos="y" data-d="1" class="dev-b">🔼 Вверх</button><button data-pos="x" data-d="-1" class="dev-b">➡ Вправо</button>
+    <span></span><button data-pos="z" data-d="-1" class="dev-b">⬇ Назад</button><span></span>
+    <button data-pos="y" data-d="-1" class="dev-b">🔽 Вниз</button><span></span><span></span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px;">
+    <button data-rot="y" data-d="1" class="dev-b">↺ Влево (yaw−)</button>
+    <button data-rot="y" data-d="-1" class="dev-b">↻ Вправо (yaw+)</button>
+    <button data-rot="x" data-d="1" class="dev-b">📐 Вверх (pitch+)</button>
+    <button data-rot="x" data-d="-1" class="dev-b">📐 Вниз (pitch−)</button>
+  </div>
+  <label style="display:block;margin-bottom:6px;">FOV: <span id="dev-fov-val"></span>
+    <input id="dev-fov" type="range" min="40" max="110" step="1" value="${DRIVER_FOV}" style="width:100%;">
+  </label>
+  <button id="dev-reset" class="dev-b" style="width:100%;">Сброс (Reset)</button>
+`;
+const devStyle = document.createElement('style');
+devStyle.textContent = '.dev-b{background:#1f1f1f;color:#f2f2f2;border:1px solid #3a3a3a;border-radius:6px;padding:6px 2px;font:12px monospace;cursor:pointer;}';
+document.head.appendChild(devStyle);
+document.body.appendChild(devPanel);
+
+const devToggle = document.createElement('button');
+devToggle.id = 'dev-toggle';
+devToggle.textContent = 'DEV';
+devToggle.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:501;padding:6px 10px;background:#000;color:#fde68a;border:1px solid #555;border-radius:8px;font:bold 12px monospace;';
+document.body.appendChild(devToggle);
+
+function updateDevReadout() {
+  const p = cabinCam.position, r = cabinCam.rotation;
+  const deg = (v) => (THREE.MathUtils.radToDeg(v)).toFixed(1);
+  setText($('dev-readout'),
+    `pos x ${p.x.toFixed(2)}  y ${p.y.toFixed(2)}  z ${p.z.toFixed(2)}\n` +
+    `rot x ${deg(r.x)}°  y ${deg(r.y)}°  z ${deg(r.z)}°\n` +
+    `fov ${devCam.fov}`);
+  setText($('dev-fov-val'), String(devCam.fov));
+}
+
+on(devToggle, 'click', () => {
+  const open = devPanel.style.display !== 'none';
+  devPanel.style.display = open ? 'none' : 'block';
+  devToggle.style.display = open ? 'block' : 'none';
+  if (!open) updateDevReadout();
+});
+
+devPanel.querySelectorAll('[data-pos]').forEach((b) => on(b, 'click', () => {
+  const axis = b.dataset.pos, d = Number(b.dataset.d) * DEV_STEP_POS;
+  cabinCam.position[axis] += d;
+  updateDevReadout();
+}));
+devPanel.querySelectorAll('[data-rot]').forEach((b) => on(b, 'click', () => {
+  const axis = b.dataset.rot, d = Number(b.dataset.d) * DEV_STEP_ROT;
+  devRot[axis] += d;
+  applyDevCam();
+}));
+on($('dev-fov'), 'input', (e) => { devCam.fov = Number(e.target.value); applyDevCam(); });
+on($('dev-reset'), 'click', resetDevCam);
 
 // ---------- 2D-ПРИБОРКА (HUD, уменьшена по масштабу контейнера) ----------
 const hudRoot = document.querySelector('#game-root .hud');
@@ -901,6 +987,8 @@ function stepPhysics(dt) {
   drawDash(speedKmh, state.rpm, state.gear, state.handbrake, state.signal);
 
   updateEngineAudio(state.rpm, throttle, state.engineRunning, spec.redlineRpm);
+
+  if (devPanel.style.display !== 'none') updateDevReadout();
 
   if (tempHintTimer > 0) {
     setText(hintTextEl, tempHintText);

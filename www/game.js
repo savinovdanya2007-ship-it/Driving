@@ -4,11 +4,12 @@ import { initEngineAudio, updateEngineAudio, setEngineSoundEnabled, getEngineAud
 
 // ---------- КОНСТАНТЫ МАШИНЫ И КАБИНЫ ----------
 const TWO_PI = Math.PI * 2;
-const CAR_LENGTH = 4.1;          // целевая длина модели, м
-const STEER_AXIS = 'z';          // ось вращения руля в локальных координатах пивота
-const STEER_SIGN = 1;            // поменяй на -1, если руль крутится не в ту сторону
-const MODEL_FLIP = false;        // true, если машина едет задом
-const CABIN_EYE = { side: -0.32, fwd: 0.15, up: 1.12 }; // глаза водителя относительно центра машины
+const CAR_LENGTH = 4.1;
+const STEER_AXIS = 'z';
+const STEER_SIGN = 1;
+const MODEL_FLIP = false;
+// Глаза водителя в локальных координатах машины: side (+право/-лево), up (над полом), fwd (вперёд от центра)
+const CABIN_EYE = { side: -0.32, up: 1.12, fwd: 0.15 };
 
 const $ = (id) => document.getElementById(id);
 const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
@@ -149,7 +150,6 @@ const hillMat = new THREE.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.9
 applyFileTex(roadMat, 'asphalt.jpg');
 applyFileTex(grassMat, 'grass.jpg');
 
-// Деревья: два вида, каждый — одна плоскость с целым деревом (billboard)
 const treeMats = [
   new THREE.MeshStandardMaterial({ map: canopyFallbackTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
   new THREE.MeshStandardMaterial({ map: canopyFallbackTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 })
@@ -173,7 +173,6 @@ const TURNS = [
   [300, 0], [400, -25], [250, 10], [350, 0], [300, -70], [250, 0], [400, 20], [300, 0]
 ];
 
-// Уклоны: два уровня, +6% и +8%, между ними ровные участки
 const GRADE_PATTERN = [
   [300, 0.06], [250, 0], [300, -0.06], [200, 0],
   [300, 0.08], [250, 0], [300, -0.08], [200, 0]
@@ -273,7 +272,7 @@ for (let i = 0; i < centerline.length; i += 150) {
   worldGroup.add(hill);
 }
 
-// Деревья-billboard у обочины: одна линия, два вида вперемешку, разный размер
+// Деревья-billboard у обочины
 const billboards = [];
 const treeKinds = [
   { mat: treeMats[0], h: 8 },
@@ -306,11 +305,17 @@ const finishPt = centerAt(FINISH_DIST);
 const FINISH_ZONE_HALF = 6;
 
 // ---------- МАШИНА (car.glb) ----------
+// Всё, что относится к машине, живёт в группе car: кузов, салон, руль, стёкла и камера кабины
 const car = new THREE.Group();
 car.rotation.order = 'YXZ';
 scene.add(car);
 const carRoot = new THREE.Group();
 car.add(carRoot);
+
+// Камера кабины — дочерний объект машины, поэтому едет вместе с ней
+cabinCam.position.set(CABIN_EYE.side, CABIN_EYE.up, -CABIN_EYE.fwd);
+cabinCam.rotation.set(0, 0, 0);
+car.add(cabinCam);
 
 let steerPivot = null;
 let carReady = false;
@@ -324,7 +329,6 @@ function findNodeByName(node, name) {
   return null;
 }
 
-// Руль: вращаем группу Steerwheel вокруг её собственной оси через пивот в её центре
 function setupSteerWheel(root) {
   const sw = findNodeByName(root, 'Steerwheel');
   if (!sw || !sw.parent) { console.warn('Не найдена группа Steerwheel'); return null; }
@@ -339,11 +343,32 @@ function setupSteerWheel(root) {
   return pivot;
 }
 
+// Прозрачные стёкла: меши с Glass / Window / Stekl в имени или материале
+function makeGlassTransparent(root) {
+  const re = /glass|window|stekl|стекл/i;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const isGlass = re.test(o.name) || mats.some((m) => re.test(m.name || ''));
+    if (!isGlass) return;
+    o.material = mats.map((m) => {
+      const c = m.clone();
+      c.transparent = true;
+      c.opacity = 0.25;
+      c.depthWrite = false;
+      c.side = THREE.DoubleSide;
+      c.needsUpdate = true;
+      return c;
+    });
+    if (!Array.isArray(o.material)) o.material = o.material[0];
+    o.renderOrder = 2;
+  });
+}
+
 new GLTFLoader().load(
   './assets/car.glb',
   (gltf) => {
     const model = gltf.scene;
-    console.log('car.glb исходный scale', model.scale.toArray());
     model.updateMatrixWorld(true);
     let box = new THREE.Box3().setFromObject(model);
     let size = box.getSize(new THREE.Vector3());
@@ -362,6 +387,7 @@ new GLTFLoader().load(
     if (MODEL_FLIP) model.rotation.y += Math.PI;
     model.updateMatrixWorld(true);
     carRoot.add(model);
+    makeGlassTransparent(model);
     steerPivot = setupSteerWheel(model);
     carReady = true;
   },
@@ -384,7 +410,7 @@ const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false };
 const CLUTCH_BITE_START = 0.30, CLUTCH_BITE_END = 0.50, CLUTCH_SHIFT_MIN = 0.70, SHIFT_PAUSE = 0.4;
 
-// ---------- 2D-ПРИБОРКА (HUD поверх интерьера) ----------
+// ---------- 2D-ПРИБОРКА (HUD, не трогаем кроме бага с числом) ----------
 const hudRoot = document.querySelector('#game-root .hud');
 const dash = document.createElement('canvas');
 dash.width = 560; dash.height = 190;
@@ -442,12 +468,10 @@ function drawDash(speedKmh, rpm, gear, handbrake, signal) {
   drawGauge(150, 100, 78, shownSpeed, mph ? 100 : 160, mph ? 10 : 20, mph ? 'mph' : 'км/ч', null);
   drawGauge(410, 100, 78, rpm / 1000, 7, 1, 'x1000', 6);
 
-  // Передача
+  // Передача (только буква, без лишних цифр)
   const gearColor = gear === 'N' ? '#22c55e' : gear === 'R' ? '#ef4444' : '#38bdf8';
   ctx.font = 'bold 64px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = gearColor; ctx.fillText(gear, 280, 62);
-  ctx.font = 'bold 22px monospace'; ctx.fillStyle = '#fbbf24';
-  ctx.fillText(String(Math.round(shownSpeed)), 280, 118);
+  ctx.fillStyle = gearColor; ctx.fillText(gear, 280, 80);
 
   // Ручник (P)
   ctx.beginPath(); ctx.arc(280, 158, 14, 0, TWO_PI);
@@ -456,7 +480,7 @@ function drawDash(speedKmh, rpm, gear, handbrake, signal) {
   ctx.font = 'bold 14px monospace'; ctx.fillStyle = handbrake ? '#fecaca' : '#52525b';
   ctx.fillText('P', 280, 159);
 
-  // Поворотники (мигают при активации, тап по стрелке включает/выключает)
+  // Поворотники
   const leftOn = signal === 'left' && blinkOn;
   const rightOn = signal === 'right' && blinkOn;
   ctx.beginPath(); ctx.moveTo(62, 18); ctx.lineTo(30, 30); ctx.lineTo(62, 42); ctx.closePath();
@@ -704,6 +728,7 @@ on(wheelOverlay, 'pointermove', (e) => {
 on(wheelOverlay, 'pointerup', (e) => { if (e.pointerId === wheelPtr) wheelPtr = null; });
 
 // ---------- ФИЗИКА ----------
+const _tmpV = new THREE.Vector3();
 function stepPhysics(dt) {
   const spec = CAR_SPECS.vaz2107;
   state.hitCooldown = Math.max(0, state.hitCooldown - dt);
@@ -721,7 +746,6 @@ function stepPhysics(dt) {
     else if (keyInput.right && !keyInput.left) state.steerAngle = Math.max(-maxSteerRad, state.steerAngle - sp * dt);
   }
 
-  // Руль в модели и визуальный поворот кнопочного/джойстик-руля
   const wheelVisualRot = (state.steerAngle / maxSteerRad) * THREE.MathUtils.degToRad(380);
   if (steerPivot) steerPivot.rotation[STEER_AXIS] = STEER_SIGN * wheelVisualRot;
   if (wheelOverlay) wheelOverlay.style.transform = `rotate(${-THREE.MathUtils.radToDeg(wheelVisualRot)}deg)`;
@@ -778,7 +802,6 @@ function stepPhysics(dt) {
   const driveForce = wheelDriveTorque / spec.wheelRadius;
   const rollingRes = 0.014 * spec.mass * 9.81 * Math.tanh(vForward * 4);
   const aeroDrag = 0.5 * 1.225 * spec.dragArea * vForward * Math.abs(vForward);
-  // Уклон: подъём тормозит, спуск разгоняет. mass × g × sin(уклон), отдельным слагаемым
   const slopeForce = spec.mass * 9.81 * centerAt(state.dist).grade;
   const brakeForce = totalBrake * spec.mass * 8.6;
   let netForce = driveForce - rollingRes - aeroDrag - slopeForce;
@@ -838,15 +861,11 @@ function stepPhysics(dt) {
     }
   }
 
+  // Машина целиком: кузов, салон, руль, стёкла и камера кабины движутся вместе
   car.position.set(state.x, state.y, state.z);
   car.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
 
-  // Камера внутри кабины модели, на уровне глаз водителя
-  const eyeX = state.x + nRightX * CABIN_EYE.side + nFwdX * CABIN_EYE.fwd;
-  const eyeZ = state.z + nRightZ * CABIN_EYE.side + nFwdZ * CABIN_EYE.fwd;
-  const eyeY = state.y + CABIN_EYE.up;
-  cabinCam.position.set(eyeX, eyeY, eyeZ);
-  cabinCam.lookAt(eyeX + nFwdX * 24, eyeY - 0.1, eyeZ + nFwdZ * 24);
+  // Зеркала остаются в мире
   rearCam.position.set(state.x, state.y + 1.32, state.z);
   rearCam.lookAt(state.x - nFwdX * 30, state.y + 1.05, state.z - nFwdZ * 30);
   const lm = new THREE.Vector3(state.x - 0.96 * nRightX + 0.45 * nFwdX, state.y + 1.02, state.z - 0.96 * nRightZ + 0.45 * nFwdZ);
@@ -855,9 +874,10 @@ function stepPhysics(dt) {
 
   // Billboard: каждое дерево поворачивается только вокруг вертикальной оси к камере
   if (settings.trees !== 'Выкл') {
+    cabinCam.getWorldPosition(_tmpV);
     for (const t of billboards) {
-      const dx = cabinCam.position.x - t.position.x;
-      const dz = cabinCam.position.z - t.position.z;
+      const dx = _tmpV.x - t.position.x;
+      const dz = _tmpV.z - t.position.z;
       t.rotation.set(0, Math.atan2(dx, dz), 0);
     }
   }

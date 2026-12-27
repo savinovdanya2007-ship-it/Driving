@@ -314,9 +314,9 @@ scene.add(car);
 const carRoot = new THREE.Group();
 car.add(carRoot);
 
-// Камера кабины — дочерний объект машины, смотрит по её локальной оси вперёд (-Z)
+// Камера кабины — дочерний объект машины
 cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
-cabinCam.rotation.set(0, 0, 0);
+cabinCam.rotation.set(0, Math.PI, 0);
 car.add(cabinCam);
 
 let steerPivot = null;
@@ -345,10 +345,10 @@ function setupSteerWheel(root) {
   return pivot;
 }
 
-// Фиксированная позиция водителя в локальных координатах машины, взгляд строго вперёд
+// Фиксированная позиция водителя в локальных координатах машины, взгляд вперёд через лобовое стекло
 function placeDriverCamera() {
   cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
-  cabinCam.rotation.set(0, 0, 0);
+  cabinCam.rotation.set(0, Math.PI, 0);
 }
 
 // Прозрачные стёкла

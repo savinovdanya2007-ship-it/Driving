@@ -8,12 +8,12 @@ const CAR_LENGTH = 4.1;
 const STEER_AXIS = 'z';
 const STEER_SIGN = 1;
 const MODEL_FLIP = true;
-// Позиция водителя в локальных координатах машины (метры). X влево, Y высота глаз, Z назад/вперёд.
-const DRIVER_EYE = { x: 0.55, y: 2.05, z: 0.55 };
-// Точка взгляда вперёд через лобовое стекло
-const DRIVER_LOOK = { x: 0.55, y: 1.9, z: 5.0 };
+const STEER_SCALE = 0.8;
+const STEER_SHIFT_X = 0.12;
+const DRIVER_EYE = { x: -0.35, y: 1.35, z: 0.05 };
+const DRIVER_LOOK = { x: -0.35, y: 1.35 + Math.tan(-THREE.MathUtils.degToRad(1.9)) * 5, z: 5.0 };
 const DRIVER_NEAR = 0.08;
-const DRIVER_FOV = 70;
+const DRIVER_FOV = 93;
 const DEV_STEP_POS = 0.1;
 const DEV_STEP_ROT = THREE.MathUtils.degToRad(5);
 const HUD_SCALE_W = 'min(286px,30vw)';
@@ -137,10 +137,6 @@ const grassTex = makeCanvasTex(256, (g, s) => {
   }
   g.globalAlpha = 1;
 });
-const kerbTex = makeCanvasTex(64, (g, s) => {
-  g.fillStyle = '#d6d3cc'; g.fillRect(0, 0, s, s);
-  g.fillStyle = '#b8443a'; g.fillRect(0, 0, s, s / 2);
-});
 const canopyFallbackTex = makeCanvasTex(128, (g, s) => {
   g.fillStyle = '#2f6b24';
   g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2, 0, TWO_PI); g.fill();
@@ -148,7 +144,6 @@ const canopyFallbackTex = makeCanvasTex(128, (g, s) => {
 
 const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, side: THREE.DoubleSide });
 const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, side: THREE.DoubleSide });
-const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.8, side: THREE.DoubleSide });
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
 const finishMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
 const barMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
@@ -258,8 +253,6 @@ function strip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
 const LAST = centerline.length - 1;
 strip(0, LAST, -HW, HW, 0.01, roadMat);
 strip(0, LAST, -GRASS_HALF, GRASS_HALF, -0.03, grassMat);
-strip(0, LAST, HW, HW + 0.3, 0.14, kerbMat);
-strip(0, LAST, -HW - 0.3, -HW, 0.14, kerbMat);
 strip(0, LAST, HW - 0.44, HW - 0.26, 0.02, lineMat);
 strip(0, LAST, -HW + 0.26, -HW + 0.44, 0.02, lineMat);
 for (let i = 0; i < LAST - 4; i += 8) {
@@ -279,24 +272,28 @@ for (let i = 0; i < centerline.length; i += 150) {
   worldGroup.add(hill);
 }
 
-// Деревья-billboard у обочины
+// Деревья-billboard у обочины: два ряда, плотнее
 const billboards = [];
 const treeKinds = [
   { mat: treeMats[0], h: 8 },
   { mat: treeMats[1], h: 6 }
 ];
-for (let i = 0; i < centerline.length; i += 9) {
+for (let i = 0; i < centerline.length; i += 4) {
   const p = centerline[i];
   const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
-  const idx = Math.floor(i / 9);
-  const side = idx % 2 === 0 ? 1 : -1;
+  const idx = Math.floor(i / 4);
   const kind = treeKinds[idx % 2];
-  const h = kind.h * (0.92 + Math.random() * 0.16);
-  const off = HW + 4 + Math.random() * 2;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * h, h), kind.mat);
-  mesh.position.set(p.x + side * nx * off, p.y + h / 2, p.z + side * nz * off);
-  worldGroup.add(mesh);
-  billboards.push(mesh);
+  for (const side of [1, -1]) {
+    for (const row of [0, 1]) {
+      if (Math.random() < 0.35) continue;
+      const h = kind.h * (0.92 + Math.random() * 0.16);
+      const off = HW + 4 + row * 6 + Math.random() * 2;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * h, h), kind.mat);
+      mesh.position.set(p.x + side * nx * off, p.y + h / 2, p.z + side * nz * off);
+      worldGroup.add(mesh);
+      billboards.push(mesh);
+    }
+  }
 }
 
 // Финиш
@@ -318,7 +315,6 @@ scene.add(car);
 const carRoot = new THREE.Group();
 car.add(carRoot);
 
-// Камера кабины — дочерний объект машины (едет вместе с кузовом)
 cabinCam.near = DRIVER_NEAR;
 cabinCam.updateProjectionMatrix();
 car.add(cabinCam);
@@ -346,16 +342,16 @@ function setupSteerWheel(root) {
   pivot.position.copy(localC);
   sw.parent.add(pivot);
   pivot.attach(sw);
+  pivot.scale.setScalar(STEER_SCALE);
+  pivot.position.x += STEER_SHIFT_X;
   return pivot;
 }
 
-// Базовая позиция водителя и взгляд вперёд (локальные координаты машины)
 function placeDriverCamera() {
   cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
   cabinCam.lookAt(DRIVER_LOOK.x, DRIVER_LOOK.y, DRIVER_LOOK.z);
 }
 
-// Прозрачные стёкла
 function makeGlassTransparent(root) {
   const re = /glass|window|stekl|стекл/i;
   root.traverse((o) => {
@@ -424,9 +420,8 @@ const keyInput = { left: false, right: false };
 const CLUTCH_BITE_START = 0.30, CLUTCH_BITE_END = 0.50, CLUTCH_SHIFT_MIN = 0.70, SHIFT_PAUSE = 0.4;
 
 // ---------- DEV-РЕЖИМ: УПРАВЛЕНИЕ КАМЕРОЙ ----------
-// Меняет только локальную позицию/поворот cabinCam относительно car
 const devCam = { fov: DRIVER_FOV };
-const devRot = { x: 0, y: 0, z: 0 }; // локальный поворот камеры (углы в радианах)
+const devRot = { x: 0, y: 0, z: 0 };
 
 function applyDevCam() {
   cabinCam.rotation.set(devRot.x, devRot.y, devRot.z, 'YXZ');
@@ -440,7 +435,6 @@ function resetDevCam() {
   devCam.fov = DRIVER_FOV;
   cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
   cabinCam.lookAt(DRIVER_LOOK.x, DRIVER_LOOK.y, DRIVER_LOOK.z);
-  // lookAt задаёт rotation, поэтому синхронизируем devRot с результатом
   devRot.x = cabinCam.rotation.x; devRot.y = cabinCam.rotation.y; devRot.z = cabinCam.rotation.z;
   applyDevCam();
 }
@@ -508,7 +502,7 @@ devPanel.querySelectorAll('[data-rot]').forEach((b) => on(b, 'click', () => {
 on($('dev-fov'), 'input', (e) => { devCam.fov = Number(e.target.value); applyDevCam(); });
 on($('dev-reset'), 'click', resetDevCam);
 
-// ---------- 2D-ПРИБОРКА (HUD, уменьшена по масштабу контейнера) ----------
+// ---------- 2D-ПРИБОРКА (HUD) ----------
 const hudRoot = document.querySelector('#game-root .hud');
 const dash = document.createElement('canvas');
 dash.width = 560; dash.height = 190;

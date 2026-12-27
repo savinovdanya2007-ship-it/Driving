@@ -7,10 +7,12 @@ const TWO_PI = Math.PI * 2;
 const CAR_LENGTH = 4.1;
 const STEER_AXIS = 'z';
 const STEER_SIGN = 1;
-const MODEL_FLIP = false;
-// Глаза водителя в локальных координатах машины (метры):
-// x: влево от центра (отрицательное = влево), y: над полом кабины, z: назад от центра (положительное = назад)
-const DRIVER_EYE = { x: -0.4, y: 1.2, z: 0.6 };
+const MODEL_FLIP = true;
+// Позиция водителя в локальных координатах машины (метры). X влево, Y высота глаз, Z назад/вперёд.
+const DRIVER_EYE = { x: 0.55, y: 2.05, z: 0.55 };   // PLACEHOLDER
+// Точка взгляда вперёд через лобовое стекло
+const DRIVER_LOOK = { x: 0.55, y: 1.9, z: 5.0 };    // PLACEHOLDER
+const DRIVER_NEAR = 0.08;
 const HUD_SCALE_W = 'min(286px,30vw)';
 
 const $ = (id) => document.getElementById(id);
@@ -83,7 +85,7 @@ const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.5);
 sunLight.position.set(45, 70, 35);
 scene.add(sunLight);
 
-const cabinCam = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.08, 340);
+const cabinCam = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, DRIVER_NEAR, 340);
 const rearCam = new THREE.PerspectiveCamera(52, 152 / 44, 0.2, 190);
 const leftCam = new THREE.PerspectiveCamera(54, 108 / 56, 0.2, 190);
 const worldGroup = new THREE.Group();
@@ -314,9 +316,9 @@ scene.add(car);
 const carRoot = new THREE.Group();
 car.add(carRoot);
 
-// Камера кабины — дочерний объект машины
-cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
-cabinCam.rotation.set(0, Math.PI, 0);
+// Камера кабины — дочерний объект машины (едет вместе с кузовом)
+cabinCam.near = DRIVER_NEAR;
+cabinCam.updateProjectionMatrix();
 car.add(cabinCam);
 
 let steerPivot = null;
@@ -345,10 +347,10 @@ function setupSteerWheel(root) {
   return pivot;
 }
 
-// Фиксированная позиция водителя в локальных координатах машины, взгляд вперёд через лобовое стекло
+// Позиция водителя и взгляд строго вперёд через лобовое стекло (локальные координаты машины)
 function placeDriverCamera() {
   cabinCam.position.set(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
-  cabinCam.rotation.set(0, Math.PI, 0);
+  cabinCam.lookAt(DRIVER_LOOK.x, DRIVER_LOOK.y, DRIVER_LOOK.z);
 }
 
 // Прозрачные стёкла
@@ -377,6 +379,7 @@ new GLTFLoader().load(
   './assets/car.glb',
   (gltf) => {
     const model = gltf.scene;
+    console.log('model.scale', model.scale.toArray());
     model.updateMatrixWorld(true);
     let box = new THREE.Box3().setFromObject(model);
     let size = box.getSize(new THREE.Vector3());

@@ -5,72 +5,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ВАЗ Симулятор</title>
 <style>
-  :root{ --bg:#000; --panel:#111; --panel2:#1a1a1a; --line:rgba(255,255,255,.08); --text:#e5e5e5; --muted:#8a8a8a; --accent:#b39a5c; --gold:#facc15; --red:#ef4444; --green:#22c55e; }
+  :root{ --bg:#0b0b0c; --panel:#141416; --panel2:#1c1c1f; --line:rgba(214,190,130,.14); --text:#ece8df; --muted:#8e877a; --accent:#c9a96a; --accent2:#e8d3a0; --green:#22c55e; --red:#ef4444; --gold:#facc15; }
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#000;color:var(--text);overflow:hidden;user-select:none;touch-action:none}
 
-  .screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;
-    padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
-    max-width:none;margin:0;z-index:100;background:#000}
-  #home-screen{max-width:none;margin:0;background:#000;z-index:100;
-    padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
-  .screen.hidden,#home-screen.hidden{display:none !important}
-  .topbar{display:flex;align-items:center;gap:10px;height:44px;flex:0 0 44px}
-  .title{font-size:18px;font-weight:700;color:var(--accent);letter-spacing:.05em;margin-right:auto}
-  .icon-btn{width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:16px;cursor:pointer;font-family:inherit}
-  .back-btn{min-width:64px;height:52px;padding:0 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--text);font-family:inherit;font-size:20px;cursor:pointer}
-  .back-btn small{font-size:11px;color:var(--muted);letter-spacing:.04em}
-  .stage{position:relative;flex:1 1 auto;min-height:160px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#161616,#000 75%);border:1px solid var(--line)}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;
+    padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+    z-index:100;background:radial-gradient(ellipse at 50% 0%,#1d1d21 0%,#0b0b0c 70%)}
+  .screen.hidden{display:none !important}
+  .topbar{display:flex;align-items:center;gap:12px;height:48px;flex:0 0 48px}
+  .title{font-size:17px;font-weight:700;color:var(--accent);letter-spacing:.12em;margin-right:auto;text-transform:uppercase}
+  .icon-btn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--line);border-radius:14px;color:var(--accent);font-size:20px;cursor:pointer}
+  .back-btn{min-width:64px;height:48px;padding:0 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--text);font-family:inherit;font-size:18px;cursor:pointer}
+  .back-btn small{font-size:10px;color:var(--muted);letter-spacing:.06em}
+  .stage{position:relative;flex:1 1 auto;min-height:160px;border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#222226,#050506 75%);border:1px solid var(--line);box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
   .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .stage-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;padding:16px}
-  .actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
-  .row2{display:flex;gap:8px}
-  .btn{flex:1;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
-  .ico-img{width:20px;height:20px;flex:0 0 20px}
-  .btn.primary{min-height:58px;background:#1f1f1f;border-color:#3a3a3a;color:#f2f2f2;font-size:17px;font-weight:700;letter-spacing:.06em}
+  .actions{display:flex;flex-direction:column;gap:10px;flex:0 0 auto}
+  .row2{display:flex;gap:10px}
+  .btn{flex:1;min-height:54px;border:1px solid var(--line);border-radius:16px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,background .2s}
+  .btn:active{transform:scale(.97);background:#26262b}
+  .ico-img{width:20px;height:20px;flex:0 0 20px;filter:invert(.85) sepia(.3)}
+  .btn.primary{min-height:66px;background:linear-gradient(180deg,#2a2620,#171510);border-color:rgba(201,169,106,.45);color:var(--accent2);font-size:18px;font-weight:700;letter-spacing:.2em;box-shadow:0 0 24px rgba(201,169,106,.12)}
   .sub{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-y:auto;flex:1 1 auto;min-height:0}
-  .group{margin-bottom:12px}
-  .group-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
-  .group-grid{display:flex;gap:6px;flex-wrap:wrap}
-  .pick-btn{flex:1 1 0;min-width:80px;min-height:46px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
-  .pick-btn.selected{border-color:#e5e5e5;color:#fff}
-  .list{display:flex;flex-direction:column;gap:8px}
-  .list .btn{text-align:left;padding:12px 14px;justify-content:space-between}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;overflow-y:auto;flex:1 1 auto;min-height:0}
+  .group{margin-bottom:14px}
+  .group-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px}
+  .group-grid{display:flex;gap:8px;flex-wrap:wrap}
+  .pick-btn{flex:1 1 0;min-width:80px;min-height:46px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
+  .pick-btn.selected{border-color:var(--accent);color:var(--accent2);background:#25221c}
+  .list{display:flex;flex-direction:column;gap:10px}
+  .list .btn{text-align:left;padding:14px 16px;justify-content:space-between}
   .tag{font-size:12px;color:var(--muted)}
-  #home-selected-label{font-size:13px;color:var(--accent);text-align:center}
-  .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:200;white-space:nowrap}
+  #home-selected-label{font-size:12px;color:var(--muted);text-align:center;letter-spacing:.06em}
+  .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:400;white-space:nowrap}
   .toast.show{opacity:1}
 
   #update-banner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:300;
-    display:none;align-items:center;gap:10px;background:#141414;border:1px solid #3a3a3a;border-radius:12px;padding:10px 12px;font-size:14px}
+    display:none;align-items:center;gap:10px;background:#141414;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px}
   #update-banner.visible{display:flex}
   #update-banner .upd-text{flex:1}
-  #update-banner button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #555;background:#222;color:#f2f2f2;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  #update-banner button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #555;background:#222;color:#f2f2f2;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
   #update-close{min-width:40px;padding:0 !important;font-size:18px !important;line-height:1}
   body.in-game #update-banner{display:none !important}
 
-  .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line);font-size:15px}
+  .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 6px;border-bottom:1px solid var(--line);font-size:15px}
   .set-row:last-child{border-bottom:none}
-  .set-val{min-width:110px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
-  .set-val.on{border-color:#e5e5e5;color:#fff}
+  .set-row.link{cursor:pointer}
+  .set-val{min-width:110px;min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
+  .set-val.on{border-color:var(--accent);color:var(--accent2)}
+  .arrow{color:var(--muted);font-size:18px}
   .upd-entry{padding:12px 4px;border-bottom:1px solid var(--line)}
   .upd-ver{font-size:15px;font-weight:700;color:var(--accent);margin-bottom:6px}
-  .upd-list{font-size:13px;color:var(--text);line-height:1.5;padding-left:16px}
+  .upd-list{font-size:13px;color:var(--text);line-height:1.6;padding-left:16px}
 
-  #modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none}
-  #modal-overlay.visible{display:block}
+  .drv-readout{white-space:pre;font:13px monospace;color:var(--accent2);background:#0c0c0e;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+  .drv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .drv-grid .spacer{visibility:hidden}
+  .drv-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .drv-b{min-height:50px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;color:var(--text);font-family:inherit;font-size:14px;cursor:pointer}
+  .drv-b:active{transform:scale(.97)}
+  .drv-fov{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-size:14px;color:var(--muted)}
+  .drv-fov input{width:100%;accent-color:var(--accent)}
 
-  #garage-screen{background:#000}
-  #garage-screen .title{color:#e5e5e5}
-  #garage-screen .panel{background:#111;border-color:#2a2a2a}
-  #garage-screen .pick-btn{background:#1a1a1a;border-color:#2e2e2e;color:#e5e5e5}
-  #garage-screen .pick-btn.selected{border-color:#e5e5e5;color:#fff}
-  #garage-screen .group-name{color:#8a8a8a}
-  #garage-screen .icon-btn{background:#111;border-color:#2e2e2e;color:#cfcfcf}
-  #garage-screen .stage{background:radial-gradient(ellipse at 50% 40%,#161616,#000 75%);border-color:#2a2a2a}
-  #garage-screen .btn{background:#1a1a1a;border-color:#2e2e2e;color:#e5e5e5}
+  #garage-screen .stage{background:radial-gradient(ellipse at 50% 40%,#161616,#000 75%)}
 
   #game-root{position:fixed;inset:0;background:#000;z-index:1}
   #scene-container{position:absolute;inset:0}
@@ -85,7 +84,6 @@
     border:1px solid #2a2a2a;background:#000;
     color:#e5e7eb;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
     display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
-  .hbtn small{font-size:10px;font-weight:600;color:#9ca3af;margin-left:2px}
   .hbtn.active-green{border-color:var(--green);color:#86efac;background:#06200f}
   .hbtn.active-orange{border-color:#f97316;color:#fdba74;background:#1f0e04}
   .hbtn.active-blue{border-color:#60a5fa;color:#bfdbfe;background:#0a1222}
@@ -184,7 +182,7 @@
 <!-- ===== МЕНЮ ===== -->
 <div class="screen" id="home-screen">
   <header class="topbar">
-    <div class="title">ВАЗ СИМУЛЯТОР</div>
+    <div class="title">ВАЗ Симулятор</div>
     <button class="icon-btn" type="button" id="btn-settings" aria-label="Настройки">⚙</button>
   </header>
 
@@ -193,14 +191,14 @@
     <div class="stage-error" id="car-stage-error">Не удалось загрузить ./assets/car.glb</div>
   </section>
 
-  <div id="home-selected-label">Выбрано: ВАЗ-2107 · Загородная дорога</div>
+  <div id="home-selected-label">ВАЗ-2107 · Загородная дорога</div>
 
   <div class="actions">
+    <button type="button" class="btn primary" id="btn-launch-game">ПОЕХАЛИ</button>
     <div class="row2">
       <button class="btn" type="button" id="btn-garage"><img class="ico-img" src="./assets/ui/garage.svg" alt="">Гараж</button>
       <button class="btn" type="button" id="btn-maps"><img class="ico-img" src="./assets/ui/maps.svg" alt="">Карты</button>
     </div>
-    <button type="button" class="btn primary" id="btn-launch-game">ПОЕХАЛИ</button>
   </div>
 </div>
 
@@ -208,7 +206,7 @@
 <div class="screen hidden" id="settings-screen">
   <header class="topbar">
     <button class="back-btn" type="button" data-back="home-screen" aria-label="Назад">←<small>Назад</small></button>
-    <div class="title">НАСТРОЙКИ</div>
+    <div class="title">Настройки</div>
   </header>
   <div class="sub">
     <div class="panel">
@@ -218,6 +216,7 @@
       <div class="set-row"><span>Режим</span><button class="set-val" type="button" id="set-auto">Ручное</button></div>
       <div class="set-row"><span>Графика</span><button class="set-val" type="button" id="set-quality">Среднее</button></div>
       <div class="set-row"><span>Деревья</span><button class="set-val" type="button" id="set-trees">Вкл</button></div>
+      <div class="set-row link" id="btn-driver"><span>Водитель</span><span class="arrow">›</span></div>
     </div>
     <div class="actions">
       <button class="btn" type="button" id="btn-whats-new"><img class="ico-img" src="./assets/ui/news.svg" alt="">Что нового</button>
@@ -226,11 +225,40 @@
   </div>
 </div>
 
+<!-- ВОДИТЕЛЬ (позиция камеры) -->
+<div class="screen hidden" id="driver-screen">
+  <header class="topbar">
+    <button class="back-btn" type="button" data-back="settings-screen" aria-label="Назад">←<small>Назад</small></button>
+    <div class="title">Водитель</div>
+  </header>
+  <div class="sub">
+    <div class="panel">
+      <div class="drv-readout" id="drv-readout"></div>
+      <div class="drv-grid">
+        <span class="spacer"></span><button class="drv-b" data-drv-pos="z" data-d="1">Вперёд</button><span class="spacer"></span>
+        <button class="drv-b" data-drv-pos="x" data-d="1">Влево</button><button class="drv-b" data-drv-pos="y" data-d="1">Вверх</button><button class="drv-b" data-drv-pos="x" data-d="-1">Вправо</button>
+        <span class="spacer"></span><button class="drv-b" data-drv-pos="z" data-d="-1">Назад</button><span class="spacer"></span>
+        <button class="drv-b" data-drv-pos="y" data-d="-1">Вниз</button><span class="spacer"></span><span class="spacer"></span>
+      </div>
+      <div class="drv-btns">
+        <button class="drv-b" data-drv-rot="ry" data-d="1">↺ Влево (yaw)</button>
+        <button class="drv-b" data-drv-rot="ry" data-d="-1">↻ Вправо (yaw)</button>
+        <button class="drv-b" data-drv-rot="rx" data-d="1">Наклон вверх</button>
+        <button class="drv-b" data-drv-rot="rx" data-d="-1">Наклон вниз</button>
+      </div>
+      <label class="drv-fov">Угол обзора: <span id="drv-fov-val"></span>
+        <input id="drv-fov" type="range" min="40" max="110" step="1" value="93">
+      </label>
+      <button class="drv-b" id="drv-reset" style="width:100%">Сбросить к стандарту</button>
+    </div>
+  </div>
+</div>
+
 <!-- ЧТО НОВОГО -->
 <div class="screen hidden" id="news-screen">
   <header class="topbar">
     <button class="back-btn" type="button" data-back="settings-screen" aria-label="Назад">←<small>Назад</small></button>
-    <div class="title">ЧТО НОВОГО</div>
+    <div class="title">Что нового</div>
   </header>
   <div class="panel" id="news-list">
     <div class="upd-entry">
@@ -250,7 +278,7 @@
 <div class="screen hidden" id="maps-screen">
   <header class="topbar">
     <button class="back-btn" type="button" data-back="home-screen" aria-label="Назад">←<small>Назад</small></button>
-    <div class="title">КАРТЫ</div>
+    <div class="title">Карты</div>
   </header>
   <div class="sub">
     <div class="list">
@@ -282,7 +310,7 @@
 <div class="screen hidden" id="garage-screen">
   <header class="topbar">
     <button class="back-btn" type="button" data-back="home-screen" aria-label="Назад">←<small>Назад</small></button>
-    <div class="title">ГАРАЖ</div>
+    <div class="title">Гараж</div>
   </header>
   <div class="sub">
     <div class="panel" style="flex:0 0 auto;overflow:visible">
@@ -418,6 +446,7 @@ $('btn-maps').addEventListener('click', () => showScreen('maps-screen'));
 $('btn-settings').addEventListener('click', () => showScreen('settings-screen'));
 $('btn-whats-new').addEventListener('click', () => showScreen('news-screen'));
 $('btn-check-update').addEventListener('click', () => checkUpdate(true));
+$('btn-driver').addEventListener('click', () => showScreen('driver-screen'));
 
 const bannerEl = $('update-banner');
 const updateTextEl = $('update-text');
@@ -502,7 +531,7 @@ function makeViewer(canvas, stageEl, errEl){
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   camera.position.set(5.2, 2.1, 5.2); camera.lookAt(0, 0.55, 0);
   scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x1a2233, 1.1));
-  const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(4, 6, 3); scene.add(key);
+  const key = new THREE.DirectionalLight(0xfff3dc, 2.0); key.position.set(4, 6, 3); scene.add(key);
   const group = new THREE.Group(); scene.add(group);
   new GLTFLoader().load('./assets/car.glb', (gltf) => {
     const model = gltf.scene;

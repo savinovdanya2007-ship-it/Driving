@@ -117,12 +117,13 @@ function makeCanvasTex(size, draw) {
   return t;
 }
 const texLoader = new THREE.TextureLoader();
-function applyFileTex(mat, file) {
+function applyFileTex(mat, file, repeatX = 1, repeatY = 1) {
   texLoader.load(
     `./assets/${file}`,
     (tx) => {
       tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
       tx.colorSpace = THREE.SRGBColorSpace;
+      tx.repeat.set(repeatX, repeatY);
       mat.map = tx;
       mat.needsUpdate = true;
     },
@@ -153,6 +154,8 @@ const canopyFallbackTex = makeCanvasTex(128, (g, s) => {
   g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2, 0, TWO_PI); g.fill();
 });
 
+// Текстуры: UV в метрах (1 повтор = 12 м), без микрозазоров на стыках
+const UV_M = 12;
 const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, side: THREE.DoubleSide });
 const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, side: THREE.DoubleSide });
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
@@ -170,7 +173,7 @@ const treeMats = [
 applyFileTex(treeMats[0], 'tree1.png');
 applyFileTex(treeMats[1], 'tree2.png');
 
-// ---------- ДОРОГА 10 КМ С ПОВОРОТАМИ И УКЛОНАМИ ----------
+// ---------- ДОРОГА 10 КМ С ПОВОРОТАМИ ----------
 const ROAD_W = 9.6;
 const ROAD_LEN = 10000;
 const STEP = 5;
@@ -186,6 +189,7 @@ const TURNS = [
   [300, 0], [400, -25], [250, 10], [350, 0], [300, -70], [250, 0], [400, 20], [300, 0]
 ];
 
+// Базовый уклон (крупные горки) по дистанции, плавный
 const GRADE_PATTERN = [
   [300, 0.06], [250, 0], [300, -0.06], [200, 0],
   [300, 0.08], [250, 0], [300, -0.08], [200, 0]
@@ -242,14 +246,58 @@ function centerAt(d) {
   };
 }
 
-function strip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
+// ---------- РЕЛЬЕФ ----------
+// Высота земли: базовая высота дороги + синусоидальные неровности (амплитуда ~1 м, период 20–40 м)
+function bumpAt(x, z) {
+  return 0.6 * Math.sin(x * 0.22 + 0.7) * Math.cos(z * 0.18)
+       + 0.4 * Math.sin((x + z) * 0.11 + 1.3);
+}
+// Высота дороги рядом с точкой (x, z): берём ближайший центр дороги по дистанции
+const _ptTmp = { best: 0, bestD: Infinity };
+function nearestRoadIndex(x, z, hint) {
+  let bestI = hint, bestD = Infinity;
+  const lo = Math.max(0, hint - 60), hi = Math.min(centerline.length - 1, hint + 60);
+  for (let i = lo; i <= hi; i++) {
+    const p = centerline[i];
+    const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+    if (d < bestD) { bestD = d; bestI = i; }
+  }
+  return bestI;
+}
+// Высота поверхности в точке мира (для колёс и травы): база дороги + рельеф,
+// где рядом дорога — рельеф плавно гасится к её высоте, чтобы асфальт лежал ровно
+function groundHeightAt(x, z, hint = 0) {
+  const i = nearestRoadIndex(x, z, hint);
+  const p = centerline[i];
+  const dx = x - p.x, dz = z - p.z;
+  const lateral = Math.abs(dx * Math.cos(p.heading) + dz * Math.sin(p.heading));
+  const roadBase = p.y;
+  const bump = bumpAt(x, z);
+  const blend = THREE.MathUtils.smoothstep(lateral, HW, HW + 6);
+  return roadBase + bump * blend;
+}
+
+// Сетка рельефа вдоль дороги: полосы по поперечнику дороги, высота из groundHeightAt
+function buildStrip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
   const pos = [], uv = [], idx = [];
+  const SEG = 2; // поперечные сегменты для плавного рельефа
   for (let i = i0; i <= i1; i++) {
     const p = centerline[i];
     const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
-    pos.push(p.x + nx * oA, p.y + yAdd, p.z + nz * oA, p.x + nx * oB, p.y + yAdd, p.z + nz * oB);
-    uv.push(oA / 12, p.dist / vScale, oB / 12, p.dist / vScale);
-    if (i < i1) { const k = (i - i0) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    for (let s = 0; s <= SEG; s++) {
+      const o = oA + (oB - oA) * (s / SEG);
+      const x = p.x + nx * o, z = p.z + nz * o;
+      const y = groundHeightAt(x, z, i * STEP / STEP) + yAdd;
+      pos.push(x, y, z);
+      uv.push((o) / UV_M, p.dist / UV_M / vScale * 12 / 12);
+    }
+  }
+  const cols = SEG + 1;
+  for (let i = 0; i < i1 - i0; i++) {
+    for (let s = 0; s < SEG; s++) {
+      const a = i * cols + s, b = a + 1, c = a + cols, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -262,12 +310,14 @@ function strip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
 }
 
 const LAST = centerline.length - 1;
-strip(0, LAST, -HW, HW, 0.01, roadMat);
-strip(0, LAST, -GRASS_HALF, GRASS_HALF, -0.03, grassMat);
-strip(0, LAST, HW - 0.44, HW - 0.26, 0.02, lineMat);
-strip(0, LAST, -HW + 0.26, -HW + 0.44, 0.02, lineMat);
+// Асфальт, трава, разметка по одному рельефу
+buildStrip(0, LAST, -HW, HW, 0.01, roadMat);
+buildStrip(0, LAST, -GRASS_HALF, -HW, -0.03, grassMat);
+buildStrip(0, LAST, HW, GRASS_HALF, -0.03, grassMat);
+buildStrip(0, LAST, HW - 0.44, HW - 0.26, 0.02, lineMat);
+buildStrip(0, LAST, -HW + 0.26, -HW + 0.44, 0.02, lineMat);
 for (let i = 0; i < LAST - 4; i += 8) {
-  if ((i / 8) % 2 === 0) strip(i, i + 4, -0.08, 0.08, 0.02, lineMat);
+  if ((i / 8) % 2 === 0) buildStrip(i, i + 4, -0.08, 0.08, 0.02, lineMat);
 }
 
 // Холмы по краю карты: декорация за туманом, без физики
@@ -299,8 +349,9 @@ for (let i = 0; i < centerline.length; i += 4) {
       if (Math.random() < 0.35) continue;
       const h = kind.h * (0.92 + Math.random() * 0.16);
       const off = HW + 4 + row * 6 + Math.random() * 2;
+      const tx = p.x + side * nx * off, tz = p.z + side * nz * off;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * h, h), kind.mat);
-      mesh.position.set(p.x + side * nx * off, p.y + h / 2, p.z + side * nz * off);
+      mesh.position.set(tx, groundHeightAt(tx, tz, i) + h / 2, tz);
       worldGroup.add(mesh);
       billboards.push(mesh);
     }
@@ -315,7 +366,7 @@ const finishPt = centerAt(FINISH_DIST);
   bar.rotation.y = -finishPt.heading;
   worldGroup.add(bar);
   const fi = Math.floor(FINISH_DIST / STEP);
-  strip(fi - 1, fi + 1, -(HW - 0.5), HW - 0.5, 0.03, finishMat);
+  buildStrip(fi - 1, fi + 1, -(HW - 0.5), HW - 0.5, 0.03, finishMat);
 }
 const FINISH_ZONE_HALF = 6;
 
@@ -357,7 +408,6 @@ function setupSteerWheel(root) {
   return pivot;
 }
 
-// Применяет текущую позицию водителя к камере
 function applyDriverToCamera() {
   cabinCam.position.set(driver.x, driver.y, driver.z);
   cabinCam.rotation.set(driver.rx, driver.ry, driver.rz, 'YXZ');
@@ -418,21 +468,20 @@ new GLTFLoader().load(
 
 const maxSteerRad = THREE.MathUtils.degToRad(34);
 const state = {
-  x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, steerAngle: 0,
+  x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, vx: 0, vz: 0, steerAngle: 0,
   dist: 0, lateral: 0,
   gear: 'N', engineRunning: true, stalled: false, rpm: 900, handbrake: true,
   totalMeters: 0, noStallMeters: 0, hitCooldown: 0,
   autoDrive: false, weather: 'clear-day', unit: 'kmh',
   shiftTimer: 0, finished: false, stallPoint: 0, steerMode: 'wheel',
-  signal: 'off', speedMs: 0
+  signal: 'off', speedMs: 0, groundY: 0
 };
-{ const s = centerAt(0); state.x = s.x; state.z = s.z; state.y = s.y; state.yaw = s.heading; }
+{ const s = centerAt(0); state.x = s.x; state.z = s.z; state.y = s.y; state.yaw = s.heading; state.groundY = s.y; }
 const pedals = { clutch: 0, brake: 0, gas: 0 };
 const keyInput = { left: false, right: false };
 const CLUTCH_BITE_START = 0.30, CLUTCH_BITE_END = 0.50, CLUTCH_SHIFT_MIN = 0.70, SHIFT_PAUSE = 0.4;
 
-// ---------- ЭКРАН «ВОДИТЕЛЬ» (настройка позиции камеры) ----------
-// Открывается из настроек. Меняет driver, сохраняет в localStorage, применяет к камере.
+// ---------- ЭКРАН «ВОДИТЕЛЬ» ----------
 function driverPanelRefresh() {
   setText($('drv-readout'),
     `pos  x ${driver.x.toFixed(2)}  y ${driver.y.toFixed(2)}  z ${driver.z.toFixed(2)}\n` +
@@ -453,7 +502,7 @@ document.querySelectorAll('[data-drv-pos]').forEach((b) => on(b, 'click', () => 
   driverChanged();
 }));
 document.querySelectorAll('[data-drv-rot]').forEach((b) => on(b, 'click', () => {
-  const key = 'r' + b.dataset.drvRot;
+  const key = 'r' + b.dataset.drvRot.slice(1);
   driver[key] += Number(b.dataset.d) * DEV_STEP_ROT;
   driverChanged();
 }));
@@ -730,9 +779,9 @@ on(btnSoundEl, 'pointerdown', async (e) => {
 on(btnResetEl, 'pointerdown', (e) => {
   e.preventDefault();
   const s = centerAt(0);
-  Object.assign(state, { x: s.x, y: s.y, z: s.z, yaw: s.heading, pitch: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false,
+  Object.assign(state, { x: s.x, y: s.y, z: s.z, yaw: s.heading, pitch: 0, roll: 0, vx: 0, vz: 0, steerAngle: 0, engineRunning: true, stalled: false,
     rpm: CAR_SPECS.vaz2107.idleRpm, handbrake: true, gear: 'N', shiftTimer: 0, dist: 0, lateral: 0,
-    noStallMeters: 0, totalMeters: 0, finished: false, stallPoint: 0, signal: 'off' });
+    noStallMeters: 0, totalMeters: 0, finished: false, stallPoint: 0, signal: 'off', groundY: s.y });
   setText(topGearEl, 'N');
   gearNodes.forEach((n) => n.classList.toggle('active', n.dataset.gear === 'N'));
   snapKnobToGear('N'); syncEngineAndBrakeButtons();
@@ -780,6 +829,23 @@ on(wheelOverlay, 'pointerup', (e) => { if (e.pointerId === wheelPtr) wheelPtr = 
 
 // ---------- ФИЗИКА ----------
 const _tmpV = new THREE.Vector3();
+// Высота подвески: среднее по 4 лучам из углов базы машины (точки на земле),
+// плюс сглаживание, чтобы не было подпрыгиваний на стыках и ступенек
+function suspensionHeight(cx, cz, yaw, hint) {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const hl = 0.8, hw = 0.8; // полубаза ~ 2.4/2 по длине (берём с запасом), полуколея ~0.8
+  const pts = [
+    [ hl * fx + hw * rx, hl * fz + hw * rz],
+    [ hl * fx - hw * rx, hl * fz - hw * rz],
+    [-hl * fx + hw * rx, -hl * fz + hw * rz],
+    [-hl * fx - hw * rx, -hl * fz - hw * rz]
+  ];
+  let sum = 0;
+  for (const [dx, dz] of pts) sum += groundHeightAt(cx + dx, cz + dz, hint);
+  return sum / pts.length;
+}
+
 function stepPhysics(dt) {
   const spec = CAR_SPECS.vaz2107;
   state.hitCooldown = Math.max(0, state.hitCooldown - dt);
@@ -850,10 +916,13 @@ function stepPhysics(dt) {
     }
   }
 
+  // Уклон берём из реального рельефа под машиной (производная высоты по дистанции)
+  const slope = centerAt(state.dist).grade;
+
   const driveForce = wheelDriveTorque / spec.wheelRadius;
   const rollingRes = 0.014 * spec.mass * 9.81 * Math.tanh(vForward * 4);
   const aeroDrag = 0.5 * 1.225 * spec.dragArea * vForward * Math.abs(vForward);
-  const slopeForce = spec.mass * 9.81 * centerAt(state.dist).grade;
+  const slopeForce = spec.mass * 9.81 * slope;
   const brakeForce = totalBrake * spec.mass * 8.6;
   let netForce = driveForce - rollingRes - aeroDrag - slopeForce;
   if (Math.abs(vForward) > 0.04) netForce -= Math.sign(vForward) * brakeForce;
@@ -900,9 +969,12 @@ function stepPhysics(dt) {
   const dDist = Math.hypot(state.x - prevX, state.z - prevZ);
   state.totalMeters += dDist;
 
-  const here = centerAt(state.dist);
-  state.y = here.y;
-  state.pitch = Math.atan(here.grade);
+  // Высота и наклон: по 4 точкам подвески, сглаживаем (lerp), чтобы не дёргалось
+  const targetY = suspensionHeight(state.x, state.z, state.yaw, bestI);
+  const k = 1 - Math.exp(-14 * dt);
+  state.groundY += (targetY - state.groundY) * k;
+  state.y = state.groundY;
+  state.pitch = Math.atan(slope);
 
   const toFinish = FINISH_DIST - state.dist;
   if (!state.finished && Math.abs(toFinish) < FINISH_ZONE_HALF && Math.abs(state.lateral) < ROAD_W / 2) {

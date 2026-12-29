@@ -46,8 +46,8 @@ function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringif
 
 const QUALITY = {
   'Низкое':  { pixelRatio: 1,   fogNear: 60,  fogFar: 220, mirrors: false },
-  'Среднее': { pixelRatio: 1.5, fogNear: 85,  fogFar: 290, mirrors: true  },
-  'Высокое': { pixelRatio: 2,   fogNear: 110, fogFar: 340, mirrors: true  }
+  'Среднее': { pixelRatio: 1.5, fogNear: 85,  fogFar: 290, mirrors: false },
+  'Высокое': { pixelRatio: 2,   fogNear: 110, fogFar: 340, mirrors: false }
 };
 function currentQuality() { return QUALITY[settings.quality] || QUALITY['Среднее']; }
 
@@ -62,15 +62,11 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
+// Зеркала отключены: canvas скрыты, рендер не выполняется (баг 2)
 const rearCanvas = $('rear-mirror');
 const leftCanvas = $('left-mirror');
-const rearRenderer = new THREE.WebGLRenderer({ canvas: rearCanvas, antialias: false });
-const leftRenderer = new THREE.WebGLRenderer({ canvas: leftCanvas, antialias: false });
-function syncMirrorSizes() {
-  if (rearCanvas.clientWidth > 0 && rearCanvas.clientHeight > 0) rearRenderer.setSize(rearCanvas.clientWidth, rearCanvas.clientHeight, false);
-  if (leftCanvas.clientWidth > 0 && leftCanvas.clientHeight > 0) leftRenderer.setSize(leftCanvas.clientWidth, leftCanvas.clientHeight, false);
-}
-syncMirrorSizes();
+rearCanvas.style.display = 'none';
+leftCanvas.style.display = 'none';
 
 const CAR_SPECS = {
   vaz2107: {
@@ -100,7 +96,6 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7dd3fc);
 scene.fog = new THREE.FogExp2(FOG_COLOR, 0.01);
 
-// Небо: инвертированная сфера с вертикальным градиентом
 const skyMat = new THREE.ShaderMaterial({
   uniforms: {
     topColor: { value: SKY_TOP },
@@ -132,7 +127,6 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), skyMat);
 sky.renderOrder = -1;
 scene.add(sky);
 
-// Свет: тёплое солнце под ~45° с тенями, слабый холодный ambient
 const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x3f6212, 0.6);
 scene.add(hemiLight);
 const ambientLight = new THREE.AmbientLight(0xa0c0e0, 0.3);
@@ -141,19 +135,17 @@ const sunLight = new THREE.DirectionalLight(0xfff0d0, 1.5);
 sunLight.position.set(45, 45, 35);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
-sunLight.shadow.camera.left = -40;
-sunLight.shadow.camera.right = 40;
-sunLight.shadow.camera.top = 40;
-sunLight.shadow.camera.bottom = -40;
+sunLight.shadow.camera.left = -60;
+sunLight.shadow.camera.right = 60;
+sunLight.shadow.camera.top = 60;
+sunLight.shadow.camera.bottom = -60;
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 200;
+sunLight.shadow.camera.far = 250;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
 const cabinCam = new THREE.PerspectiveCamera(driver.fov, window.innerWidth / window.innerHeight, DRIVER_NEAR, 340);
-const rearCam = new THREE.PerspectiveCamera(52, 152 / 44, 0.2, 190);
-const leftCam = new THREE.PerspectiveCamera(54, 108 / 56, 0.2, 190);
 const worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
@@ -311,15 +303,14 @@ function nearestRoadIndex(x, z, hint) {
   }
   return bestI;
 }
+// Высота земли в точке мира: база дороги + рельеф, у дороги рельеф гасится
 function groundHeightAt(x, z, hint = 0) {
   const i = nearestRoadIndex(x, z, hint);
   const p = centerline[i];
   const dx = x - p.x, dz = z - p.z;
   const lateral = Math.abs(dx * Math.cos(p.heading) + dz * Math.sin(p.heading));
-  const roadBase = p.y;
-  const bump = bumpAt(x, z);
   const blend = THREE.MathUtils.smoothstep(lateral, HW, HW + 6);
-  return roadBase + bump * blend;
+  return p.y + bumpAt(x, z) * blend;
 }
 
 function buildStrip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
@@ -373,12 +364,13 @@ for (let i = 0; i < centerline.length; i += 150) {
   const r = 45 + Math.random() * 35;
   const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 8, 0, TWO_PI, 0, Math.PI / 2), hillMat);
   hill.scale.y = 0.45;
-  hill.position.set(p.x + side * nx * off, p.y - 1, p.z + side * nz * off);
+  const hx = p.x + side * nx * off, hz = p.z + side * nz * off;
+  hill.position.set(hx, groundHeightAt(hx, hz, i) - 1, hz);
   hill.receiveShadow = true;
   worldGroup.add(hill);
 }
 
-// Деревья-billboard у обочины
+// Деревья-billboard у обочины: основание строго на рельефе (баг 1)
 const billboards = [];
 const treeKinds = [
   { mat: treeMats[0], h: 8 },
@@ -396,6 +388,7 @@ for (let i = 0; i < centerline.length; i += 4) {
       const off = HW + 4 + row * 6 + Math.random() * 2;
       const tx = p.x + side * nx * off, tz = p.z + side * nz * off;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * h, h), kind.mat);
+      // Центр плоскости = основание + половина высоты, основание на земле
       mesh.position.set(tx, groundHeightAt(tx, tz, i) + h / 2, tz);
       mesh.castShadow = true;
       worldGroup.add(mesh);
@@ -483,6 +476,14 @@ function makeGlassTransparent(root) {
   });
 }
 
+// Зеркала внутри модели прячем (баг 2)
+function hideMirrors(root) {
+  const re = /mirror|зеркал/i;
+  root.traverse((o) => {
+    if (re.test(o.name)) o.visible = false;
+  });
+}
+
 new GLTFLoader().load(
   './assets/car.glb',
   (gltf) => {
@@ -507,6 +508,7 @@ new GLTFLoader().load(
     model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     carRoot.add(model);
     makeGlassTransparent(model);
+    hideMirrors(model);
     steerPivot = setupSteerWheel(model);
     applyDriverToCamera();
   },
@@ -682,8 +684,6 @@ function applyEnvironmentSettings() {
   scene.fog.density = state.weather === 'fog' ? 0.035 : (q.fogFar > 300 ? 0.008 : 0.01);
   const treesOn = settings.trees !== 'Выкл';
   billboards.forEach((t) => { t.visible = treesOn; });
-  rearCanvas.style.display = q.mirrors ? 'block' : 'none';
-  leftCanvas.style.display = q.mirrors ? 'block' : 'none';
   setText(topUnitEl, state.unit === 'mph' ? 'mph' : 'км/ч');
   setText(statCarEl, CAR_SPECS.vaz2107.name);
   if (state.engineRunning && state.gear === 'N') state.rpm = CAR_SPECS.vaz2107.idleRpm;
@@ -890,6 +890,7 @@ on(wheelOverlay, 'pointerup', (e) => { if (e.pointerId === wheelPtr) wheelPtr = 
 
 // ---------- ФИЗИКА ----------
 const _tmpV = new THREE.Vector3();
+// Подвеска: среднее высот земли в 4 углах базы (баг 3, подпрыгивания)
 function suspensionHeight(cx, cz, yaw, hint) {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   const rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -905,7 +906,6 @@ function suspensionHeight(cx, cz, yaw, hint) {
   return sum / pts.length;
 }
 
-let blinkT2 = 0;
 function stepPhysics(dt) {
   const spec = CAR_SPECS.vaz2107;
   state.hitCooldown = Math.max(0, state.hitCooldown - dt);
@@ -1045,16 +1045,10 @@ function stepPhysics(dt) {
   car.position.set(state.x, state.y, state.z);
   car.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
 
-  // Солнце следует за машиной, чтобы тени всегда были в зоне карты теней
+  // Тени следуют за машиной (баг 4)
   sunLight.position.set(state.x + 45, state.y + 45, state.z + 35);
   sunLight.target.position.set(state.x, state.y, state.z);
   sunLight.target.updateMatrixWorld();
-
-  rearCam.position.set(state.x, state.y + 1.32, state.z);
-  rearCam.lookAt(state.x - nFwdX * 30, state.y + 1.05, state.z - nFwdZ * 30);
-  const lm = new THREE.Vector3(state.x - 0.96 * nRightX + 0.45 * nFwdX, state.y + 1.02, state.z - 0.96 * nRightZ + 0.45 * nFwdZ);
-  leftCam.position.copy(lm);
-  leftCam.lookAt(lm.x - nFwdX * 28 - nRightX * 3, state.y + 0.88, lm.z - nFwdZ * 28 - nRightZ * 3);
 
   if (settings.trees !== 'Выкл') {
     cabinCam.getWorldPosition(_tmpV);
@@ -1097,10 +1091,6 @@ function animate(now) {
   lastTime = now;
   stepPhysics(dt);
   renderer.render(scene, cabinCam);
-  if (currentQuality().mirrors) {
-    rearRenderer.render(scene, rearCam);
-    leftRenderer.render(scene, leftCam);
-  }
   requestAnimationFrame(animate);
 }
 
@@ -1111,7 +1101,6 @@ window.addEventListener('resize', () => {
   cabinCam.aspect = window.innerWidth / window.innerHeight;
   cabinCam.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  syncMirrorSizes();
   ['clutch', 'brake', 'gas'].forEach(renderPedalVisual);
   snapKnobToGear(state.gear);
 });

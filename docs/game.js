@@ -206,7 +206,6 @@ const canopyFallbackTex = makeCanvasTex(128, (g, s) => {
   g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2, 0, TWO_PI); g.fill();
 });
 
-// Знаки: текстуры рисуются через Canvas API
 function signTex(draw) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
@@ -399,18 +398,14 @@ function buildStrip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
 }
 
 const LAST = centerline.length - 1;
-// Асфальт, обочина, трава
 buildStrip(0, LAST, -HW, HW, 0.01, roadMat);
 buildStrip(0, LAST, HW, HW + SHOULDER_W, 0.012, gravelMat);
 buildStrip(0, LAST, -HW - SHOULDER_W, -HW, 0.012, gravelMat);
 buildStrip(0, LAST, HW + SHOULDER_W, GRASS_HALF, -0.03, grassMat);
 buildStrip(0, LAST, -GRASS_HALF, -HW - SHOULDER_W, -0.03, grassMat);
 
-// Разметка (баг-free: yAdd выше асфальта, polygonOffset против Z-fighting)
-// Сплошные по краям проезжей части, ширина 0.2 м
 buildStrip(0, LAST, HW - 0.3, HW - 0.1, 0.02, lineMat);
 buildStrip(0, LAST, -HW + 0.1, -HW + 0.3, 0.02, lineMat);
-// Осевая пунктирная: штрих 3 м, промежуток 6 м, ширина 0.15 м
 {
   const DASH = 3, GAP = 6, PERIOD = DASH + GAP;
   for (let i = 0; i < LAST - 1; i++) {
@@ -419,7 +414,6 @@ buildStrip(0, LAST, -HW + 0.1, -HW + 0.3, 0.02, lineMat);
   }
 }
 
-// Холмы по краю карты: декорация за туманом
 for (let i = 0; i < centerline.length; i += 150) {
   const p = centerline[i];
   const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
@@ -434,7 +428,6 @@ for (let i = 0; i < centerline.length; i += 150) {
   worldGroup.add(hill);
 }
 
-// Деревья-billboard у обочины
 const billboards = [];
 const treeKinds = [
   { mat: treeMats[0], h: 8 },
@@ -460,7 +453,7 @@ for (let i = 0; i < centerline.length; i += 4) {
   }
 }
 
-// ---------- СТОЛБЫ ЛЭП И ПРОВОДА (блок Б, п.3) ----------
+// Столбы ЛЭП и провода
 {
   const POLE_STEP = 45, POLE_H = 9;
   const poles = [];
@@ -481,7 +474,6 @@ for (let i = 0; i < centerline.length; i += 4) {
     }
     acc += STEP;
   }
-  // Провода: по три линии между соседними столбами
   const wirePts = [];
   for (let i = 0; i < poles.length - 1; i++) {
     const a = poles[i], b = poles[i + 1];
@@ -494,7 +486,7 @@ for (let i = 0; i < centerline.length; i += 4) {
   worldGroup.add(new THREE.LineSegments(wireGeo, wireMat));
 }
 
-// ---------- ДОРОЖНЫЕ ЗНАКИ (блок Б, п.4) ----------
+// Дорожные знаки
 {
   const SIGN_STEP = 150;
   const kinds = ['speed', 'noOvertake', 'main', 'town'];
@@ -517,7 +509,6 @@ for (let i = 0; i < centerline.length; i += 4) {
   }
 }
 
-// Финиш
 const finishPt = centerAt(FINISH_DIST);
 {
   const bar = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W, 0.8, 0.2), barMat);
@@ -529,6 +520,157 @@ const finishPt = centerAt(FINISH_DIST);
   buildStrip(fi - 1, fi + 1, -(HW - 0.5), HW - 0.5, 0.03, finishMat);
 }
 const FINISH_ZONE_HALF = 6;
+
+// ---------- ЧАСТИЦЫ (блок В): пыль и дым ----------
+// Одна геометрия и один материал на тип, позиции пишутся в общий Float32Array
+function makeParticleSystem(count, color, size) {
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.PointsMaterial({
+    size, map: tex, transparent: true, depthWrite: false,
+    vertexColors: true, color: new THREE.Color(color), sizeAttenuation: true
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  scene.add(points);
+  return {
+    points, geo, mat, count,
+    life: new Float32Array(count),
+    maxLife: new Float32Array(count),
+    vel: new Float32Array(count * 3),
+    baseSize: size,
+    limit: count,
+    cursor: 0,
+    alive: 0
+  };
+}
+const dustPS = makeParticleSystem(300, 0xc0b8a8, 0.9);
+const smokePS = makeParticleSystem(50, 0xd6d6d6, 1.6);
+
+function spawnParticle(ps, x, y, z, vx, vy, vz, life, startAlpha) {
+  // Круговой поиск свободного слота в пределах текущего лимита
+  const limit = ps.limit;
+  let idx = -1;
+  for (let k = 0; k < limit; k++) {
+    const j = (ps.cursor + k) % limit;
+    if (ps.life[j] <= 0) { idx = j; break; }
+  }
+  if (idx < 0) idx = ps.cursor % limit;
+  ps.cursor = (idx + 1) % limit;
+  const p = ps.geo.attributes.position.array;
+  const c = ps.geo.attributes.color.array;
+  p[idx * 3] = x; p[idx * 3 + 1] = y; p[idx * 3 + 2] = z;
+  ps.vel[idx * 3] = vx; ps.vel[idx * 3 + 1] = vy; ps.vel[idx * 3 + 2] = vz;
+  ps.life[idx] = life;
+  ps.maxLife[idx] = life;
+  c[idx * 3] = startAlpha; c[idx * 3 + 1] = startAlpha; c[idx * 3 + 2] = startAlpha;
+}
+
+function updateParticles(ps, dt, isSmoke) {
+  const p = ps.geo.attributes.position.array;
+  const c = ps.geo.attributes.color.array;
+  let alive = 0;
+  for (let i = 0; i < ps.count; i++) {
+    if (ps.life[i] <= 0) {
+      p[i * 3 + 1] = -9999;
+      continue;
+    }
+    ps.life[i] -= dt;
+    const t = 1 - ps.life[i] / ps.maxLife[i];
+    p[i * 3]     += ps.vel[i * 3] * dt;
+    p[i * 3 + 1] += ps.vel[i * 3 + 1] * dt;
+    p[i * 3 + 2] += ps.vel[i * 3 + 2] * dt;
+    if (isSmoke) ps.vel[i * 3 + 1] *= 0.995;
+    else ps.vel[i * 3 + 1] -= 0.4 * dt;
+    const fade = Math.max(0, 1 - t);
+    const base = isSmoke ? 0.95 : 0.8;
+    c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = base * fade;
+    alive++;
+  }
+  ps.alive = alive;
+  ps.geo.attributes.position.needsUpdate = true;
+  ps.geo.attributes.color.needsUpdate = true;
+  ps.mat.size = isSmoke ? ps.baseSize * (1 + 0.6 * (1 - Math.min(1, alive / 40))) : ps.baseSize;
+}
+
+// Состояние для триггеров
+const particleState = {
+  prevClutchFast: false,
+  wasBrake: false,
+  prevEngineRunning: true,
+  smokeCooldown: 0,
+  dustAccum: 0,
+  smokeAccum: 0,
+  fps: 60,
+  fpsAccumT: 0,
+  fpsFrames: 0,
+  lowFps: false
+};
+
+function emitRearDust(dt, strength) {
+  // Позади машины: 1.3 м назад, по бокам ±0.7 м
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+  particleState.dustAccum += dt * 60 * strength;
+  while (particleState.dustAccum >= 1) {
+    particleState.dustAccum -= 1;
+    const side = Math.random() < 0.5 ? -0.7 : 0.7;
+    const bx = state.x - fx * 1.3 + rx * side;
+    const bz = state.z - fz * 1.3 + rz * side;
+    const by = state.y + 0.15;
+    const vx = -fx * (1 + Math.random()) + (Math.random() - 0.5) * 0.6;
+    const vz = -fz * (1 + Math.random()) + (Math.random() - 0.5) * 0.6;
+    const vy = 0.8 + Math.random() * 0.8;
+    spawnParticle(dustPS, bx, by, bz, vx, vy, vz, 1 + Math.random(), 0.8);
+  }
+}
+
+function emitRearSmoke(count) {
+  // Низ, между задними колёсами
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+  for (let i = 0; i < count; i++) {
+    const side = (Math.random() - 0.5) * 0.8;
+    const bx = state.x - fx * 2.0 + rx * side;
+    const bz = state.z - fz * 2.0 + rz * side;
+    const by = state.y + 0.35;
+    const vx = -fx * 0.4 + (Math.random() - 0.5) * 0.3;
+    const vz = -fz * 0.4 + (Math.random() - 0.5) * 0.3;
+    const vy = 0.5 + Math.random() * 0.4;
+    spawnParticle(smokePS, bx, by, bz, vx, vy, vz, 2.5 + Math.random(), 0.9);
+  }
+}
+
+function updateFpsLimits(dt) {
+  particleState.fpsFrames++;
+  particleState.fpsAccumT += dt;
+  if (particleState.fpsAccumT >= 1) {
+    particleState.fps = particleState.fpsFrames / particleState.fpsAccumT;
+    particleState.fpsFrames = 0;
+    particleState.fpsAccumT = 0;
+    const low = particleState.fps < 30;
+    if (low && !particleState.lowFps) {
+      dustPS.limit = Math.max(20, Math.floor(dustPS.count / 2));
+      smokePS.limit = Math.max(10, Math.floor(smokePS.count / 2));
+      particleState.lowFps = true;
+    } else if (!low && particleState.lowFps) {
+      dustPS.limit = dustPS.count;
+      smokePS.limit = smokePS.count;
+      particleState.lowFps = false;
+    }
+  }
+}
 
 // ---------- МАШИНА (car.glb) ----------
 const car = new THREE.Group();
@@ -942,7 +1084,10 @@ requestAnimationFrame(() => snapKnobToGear(state.gear));
 on(btnStartEl, 'pointerdown', async (e) => {
   e.preventDefault(); await safeAudioInit();
   if (state.engineRunning) { state.engineRunning = false; state.rpm = 0; }
-  else if (state.gear === 'N' || pedals.clutch > CLUTCH_SHIFT_MIN) { state.engineRunning = true; state.stalled = false; state.rpm = CAR_SPECS.vaz2107.idleRpm + 80; }
+  else if (state.gear === 'N' || pedals.clutch > CLUTCH_SHIFT_MIN) {
+    state.engineRunning = true; state.stalled = false; state.rpm = CAR_SPECS.vaz2107.idleRpm + 80;
+    emitRearSmoke(30); // дым на запуск мотора
+  }
   else showTempHint('Для запуска выжми сцепление или поставь N', true);
   syncEngineAndBrakeButtons();
 });
@@ -1091,6 +1236,7 @@ function stepPhysics(dt) {
       state.stallPoint = state.dist;
       syncEngineAndBrakeButtons();
       showTempHint('Двигатель заглох под нагрузкой сцепления!', true);
+      emitRearSmoke(40); // дым при заглушении под нагрузкой
     }
   }
 
@@ -1202,11 +1348,30 @@ function stepPhysics(dt) {
   }
 }
 
+// Триггеры пыли: резкий старт (газ > 50% и сцепление быстро отпущено) и торможение (тормоз > 70%)
+function updateParticleTriggers(dt) {
+  const gasHigh = pedals.gas > 0.5;
+  const clutchFast = pedals.clutch < 0.35 && particleState.prevClutchFast === false && state.engineRunning;
+  const clutchReleasedFast = pedals.clutch < 0.35 && state.gear !== 'N' && state.speedMs < 3;
+  if (gasHigh && clutchReleasedFast && state.engineRunning) {
+    emitRearDust(dt, 1.2);
+  }
+  if (pedals.brake > 0.7 && state.speedMs > 2) {
+    emitRearDust(dt, 0.8);
+  }
+  particleState.prevClutchFast = pedals.clutch < 0.35;
+  void clutchFast;
+}
+
 let lastTime = performance.now();
 function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   stepPhysics(dt);
+  updateParticleTriggers(dt);
+  updateParticles(dustPS, dt, false);
+  updateParticles(smokePS, dt, true);
+  updateFpsLimits(dt);
   renderer.render(scene, cabinCam);
   requestAnimationFrame(animate);
 }

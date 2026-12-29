@@ -58,6 +58,8 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, currentQuality().p
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
 const rearCanvas = $('rear-mirror');
@@ -89,15 +91,65 @@ function sampleTorqueCurve(curve, rpm) {
   return last[1];
 }
 
-// ---------- СЦЕНА ----------
+// ---------- СЦЕНА И АТМОСФЕРА ----------
+const SKY_TOP = new THREE.Color(0x2f6fc4);
+const SKY_HORIZON = new THREE.Color(0xf6d7b8);
+const FOG_COLOR = new THREE.Color(0xe9d8c4);
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7dd3fc);
-scene.fog = new THREE.Fog(0xbae6fd, 85, 290);
-const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x3f6212, 1.2);
+scene.fog = new THREE.FogExp2(FOG_COLOR, 0.01);
+
+// Небо: инвертированная сфера с вертикальным градиентом
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: {
+    topColor: { value: SKY_TOP },
+    horizonColor: { value: SKY_HORIZON }
+  },
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 topColor;
+    uniform vec3 horizonColor;
+    varying vec3 vWorldPos;
+    void main() {
+      float h = normalize(vWorldPos).y;
+      float t = smoothstep(0.0, 0.45, h);
+      gl_FragColor = vec4(mix(horizonColor, topColor, t), 1.0);
+    }
+  `,
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), skyMat);
+sky.renderOrder = -1;
+scene.add(sky);
+
+// Свет: тёплое солнце под ~45° с тенями, слабый холодный ambient
+const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x3f6212, 0.6);
 scene.add(hemiLight);
-const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.5);
-sunLight.position.set(45, 70, 35);
+const ambientLight = new THREE.AmbientLight(0xa0c0e0, 0.3);
+scene.add(ambientLight);
+const sunLight = new THREE.DirectionalLight(0xfff0d0, 1.5);
+sunLight.position.set(45, 45, 35);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.left = -40;
+sunLight.shadow.camera.right = 40;
+sunLight.shadow.camera.top = 40;
+sunLight.shadow.camera.bottom = -40;
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 200;
+sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
+scene.add(sunLight.target);
 
 const cabinCam = new THREE.PerspectiveCamera(driver.fov, window.innerWidth / window.innerHeight, DRIVER_NEAR, 340);
 const rearCam = new THREE.PerspectiveCamera(52, 152 / 44, 0.2, 190);
@@ -154,7 +206,6 @@ const canopyFallbackTex = makeCanvasTex(128, (g, s) => {
   g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2, 0, TWO_PI); g.fill();
 });
 
-// Текстуры: UV в метрах (1 повтор = 12 м), без микрозазоров на стыках
 const UV_M = 12;
 const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, side: THREE.DoubleSide });
 const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, side: THREE.DoubleSide });
@@ -189,7 +240,6 @@ const TURNS = [
   [300, 0], [400, -25], [250, 10], [350, 0], [300, -70], [250, 0], [400, 20], [300, 0]
 ];
 
-// Базовый уклон (крупные горки) по дистанции, плавный
 const GRADE_PATTERN = [
   [300, 0.06], [250, 0], [300, -0.06], [200, 0],
   [300, 0.08], [250, 0], [300, -0.08], [200, 0]
@@ -247,13 +297,10 @@ function centerAt(d) {
 }
 
 // ---------- РЕЛЬЕФ ----------
-// Высота земли: базовая высота дороги + синусоидальные неровности (амплитуда ~1 м, период 20–40 м)
 function bumpAt(x, z) {
   return 0.6 * Math.sin(x * 0.22 + 0.7) * Math.cos(z * 0.18)
        + 0.4 * Math.sin((x + z) * 0.11 + 1.3);
 }
-// Высота дороги рядом с точкой (x, z): берём ближайший центр дороги по дистанции
-const _ptTmp = { best: 0, bestD: Infinity };
 function nearestRoadIndex(x, z, hint) {
   let bestI = hint, bestD = Infinity;
   const lo = Math.max(0, hint - 60), hi = Math.min(centerline.length - 1, hint + 60);
@@ -264,8 +311,6 @@ function nearestRoadIndex(x, z, hint) {
   }
   return bestI;
 }
-// Высота поверхности в точке мира (для колёс и травы): база дороги + рельеф,
-// где рядом дорога — рельеф плавно гасится к её высоте, чтобы асфальт лежал ровно
 function groundHeightAt(x, z, hint = 0) {
   const i = nearestRoadIndex(x, z, hint);
   const p = centerline[i];
@@ -277,19 +322,18 @@ function groundHeightAt(x, z, hint = 0) {
   return roadBase + bump * blend;
 }
 
-// Сетка рельефа вдоль дороги: полосы по поперечнику дороги, высота из groundHeightAt
 function buildStrip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
   const pos = [], uv = [], idx = [];
-  const SEG = 2; // поперечные сегменты для плавного рельефа
+  const SEG = 2;
   for (let i = i0; i <= i1; i++) {
     const p = centerline[i];
     const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
     for (let s = 0; s <= SEG; s++) {
       const o = oA + (oB - oA) * (s / SEG);
       const x = p.x + nx * o, z = p.z + nz * o;
-      const y = groundHeightAt(x, z, i * STEP / STEP) + yAdd;
+      const y = groundHeightAt(x, z, i) + yAdd;
       pos.push(x, y, z);
-      uv.push((o) / UV_M, p.dist / UV_M / vScale * 12 / 12);
+      uv.push(o / UV_M, p.dist / UV_M);
     }
   }
   const cols = SEG + 1;
@@ -305,12 +349,12 @@ function buildStrip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
   g.setIndex(idx);
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat);
+  m.receiveShadow = true;
   worldGroup.add(m);
   return m;
 }
 
 const LAST = centerline.length - 1;
-// Асфальт, трава, разметка по одному рельефу
 buildStrip(0, LAST, -HW, HW, 0.01, roadMat);
 buildStrip(0, LAST, -GRASS_HALF, -HW, -0.03, grassMat);
 buildStrip(0, LAST, HW, GRASS_HALF, -0.03, grassMat);
@@ -320,7 +364,7 @@ for (let i = 0; i < LAST - 4; i += 8) {
   if ((i / 8) % 2 === 0) buildStrip(i, i + 4, -0.08, 0.08, 0.02, lineMat);
 }
 
-// Холмы по краю карты: декорация за туманом, без физики
+// Холмы по краю карты: декорация за туманом
 for (let i = 0; i < centerline.length; i += 150) {
   const p = centerline[i];
   const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
@@ -330,10 +374,11 @@ for (let i = 0; i < centerline.length; i += 150) {
   const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 8, 0, TWO_PI, 0, Math.PI / 2), hillMat);
   hill.scale.y = 0.45;
   hill.position.set(p.x + side * nx * off, p.y - 1, p.z + side * nz * off);
+  hill.receiveShadow = true;
   worldGroup.add(hill);
 }
 
-// Деревья-billboard у обочины: два ряда
+// Деревья-billboard у обочины
 const billboards = [];
 const treeKinds = [
   { mat: treeMats[0], h: 8 },
@@ -352,6 +397,7 @@ for (let i = 0; i < centerline.length; i += 4) {
       const tx = p.x + side * nx * off, tz = p.z + side * nz * off;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * h, h), kind.mat);
       mesh.position.set(tx, groundHeightAt(tx, tz, i) + h / 2, tz);
+      mesh.castShadow = true;
       worldGroup.add(mesh);
       billboards.push(mesh);
     }
@@ -364,6 +410,7 @@ const finishPt = centerAt(FINISH_DIST);
   const bar = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W, 0.8, 0.2), barMat);
   bar.position.set(finishPt.x, finishPt.y + 0.4, finishPt.z);
   bar.rotation.y = -finishPt.heading;
+  bar.castShadow = true;
   worldGroup.add(bar);
   const fi = Math.floor(FINISH_DIST / STEP);
   buildStrip(fi - 1, fi + 1, -(HW - 0.5), HW - 0.5, 0.03, finishMat);
@@ -457,6 +504,7 @@ new GLTFLoader().load(
     model.position.y -= box.min.y;
     if (MODEL_FLIP) model.rotation.y += Math.PI;
     model.updateMatrixWorld(true);
+    model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     carRoot.add(model);
     makeGlassTransparent(model);
     steerPivot = setupSteerWheel(model);
@@ -613,12 +661,25 @@ const homeDraft = { track: 'range', weather: 'clear-day', auto: 'manual', unit: 
 
 function applyEnvironmentSettings() {
   const q = currentQuality();
-  if (state.weather === 'clear-day') { scene.background.setHex(0x7dd3fc); hemiLight.intensity = 1.2; sunLight.intensity = 1.5; }
-  else if (state.weather === 'fog') { scene.background.setHex(0xcbd5e1); hemiLight.intensity = 0.85; sunLight.intensity = 0.75; }
-  else { scene.background.setHex(0x0f172a); hemiLight.intensity = 0.45; sunLight.intensity = 0.35; }
-  const fogNear = state.weather === 'fog' ? 18 : q.fogNear;
-  const fogFar = state.weather === 'fog' ? 95 : q.fogFar;
-  scene.fog = new THREE.Fog(scene.background.getHex(), fogNear, fogFar);
+  if (state.weather === 'clear-day') {
+    skyMat.uniforms.topColor.value.set(0x2f6fc4);
+    skyMat.uniforms.horizonColor.value.set(0xf6d7b8);
+    FOG_COLOR.set(0xe9d8c4);
+    hemiLight.intensity = 0.6; sunLight.intensity = 1.5;
+  } else if (state.weather === 'fog') {
+    skyMat.uniforms.topColor.value.set(0x8a95a3);
+    skyMat.uniforms.horizonColor.value.set(0xc9ced6);
+    FOG_COLOR.set(0xc9ced6);
+    hemiLight.intensity = 0.5; sunLight.intensity = 0.7;
+  } else {
+    skyMat.uniforms.topColor.value.set(0x05070d);
+    skyMat.uniforms.horizonColor.value.set(0x1a2233);
+    FOG_COLOR.set(0x1a2233);
+    hemiLight.intensity = 0.3; sunLight.intensity = 0.35;
+  }
+  scene.background.copy(FOG_COLOR);
+  scene.fog.color.copy(FOG_COLOR);
+  scene.fog.density = state.weather === 'fog' ? 0.035 : (q.fogFar > 300 ? 0.008 : 0.01);
   const treesOn = settings.trees !== 'Выкл';
   billboards.forEach((t) => { t.visible = treesOn; });
   rearCanvas.style.display = q.mirrors ? 'block' : 'none';
@@ -829,12 +890,10 @@ on(wheelOverlay, 'pointerup', (e) => { if (e.pointerId === wheelPtr) wheelPtr = 
 
 // ---------- ФИЗИКА ----------
 const _tmpV = new THREE.Vector3();
-// Высота подвески: среднее по 4 лучам из углов базы машины (точки на земле),
-// плюс сглаживание, чтобы не было подпрыгиваний на стыках и ступенек
 function suspensionHeight(cx, cz, yaw, hint) {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-  const hl = 0.8, hw = 0.8; // полубаза ~ 2.4/2 по длине (берём с запасом), полуколея ~0.8
+  const hl = 0.8, hw = 0.8;
   const pts = [
     [ hl * fx + hw * rx, hl * fz + hw * rz],
     [ hl * fx - hw * rx, hl * fz - hw * rz],
@@ -846,6 +905,7 @@ function suspensionHeight(cx, cz, yaw, hint) {
   return sum / pts.length;
 }
 
+let blinkT2 = 0;
 function stepPhysics(dt) {
   const spec = CAR_SPECS.vaz2107;
   state.hitCooldown = Math.max(0, state.hitCooldown - dt);
@@ -916,7 +976,6 @@ function stepPhysics(dt) {
     }
   }
 
-  // Уклон берём из реального рельефа под машиной (производная высоты по дистанции)
   const slope = centerAt(state.dist).grade;
 
   const driveForce = wheelDriveTorque / spec.wheelRadius;
@@ -969,7 +1028,6 @@ function stepPhysics(dt) {
   const dDist = Math.hypot(state.x - prevX, state.z - prevZ);
   state.totalMeters += dDist;
 
-  // Высота и наклон: по 4 точкам подвески, сглаживаем (lerp), чтобы не дёргалось
   const targetY = suspensionHeight(state.x, state.z, state.yaw, bestI);
   const k = 1 - Math.exp(-14 * dt);
   state.groundY += (targetY - state.groundY) * k;
@@ -986,6 +1044,11 @@ function stepPhysics(dt) {
 
   car.position.set(state.x, state.y, state.z);
   car.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+
+  // Солнце следует за машиной, чтобы тени всегда были в зоне карты теней
+  sunLight.position.set(state.x + 45, state.y + 45, state.z + 35);
+  sunLight.target.position.set(state.x, state.y, state.z);
+  sunLight.target.updateMatrixWorld();
 
   rearCam.position.set(state.x, state.y + 1.32, state.z);
   rearCam.lookAt(state.x - nFwdX * 30, state.y + 1.05, state.z - nFwdZ * 30);
@@ -1028,7 +1091,6 @@ function stepPhysics(dt) {
   }
 }
 
-let blinkT2 = 0;
 let lastTime = performance.now();
 function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);

@@ -62,7 +62,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
-// Зеркала отключены: canvas скрыты, рендер не выполняется (баг 2)
+// Зеркала отключены (баг 2)
 const rearCanvas = $('rear-mirror');
 const leftCanvas = $('left-mirror');
 rearCanvas.style.display = 'none';
@@ -193,18 +193,70 @@ const grassTex = makeCanvasTex(256, (g, s) => {
   }
   g.globalAlpha = 1;
 });
+const gravelTex = makeCanvasTex(128, (g, s) => {
+  g.fillStyle = '#a89f91'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 500; i++) {
+    const v = 120 + Math.random() * 90;
+    g.fillStyle = `rgba(${v},${v - 6},${v - 14},0.6)`;
+    g.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+});
 const canopyFallbackTex = makeCanvasTex(128, (g, s) => {
   g.fillStyle = '#2f6b24';
   g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2, 0, TWO_PI); g.fill();
 });
 
-const UV_M = 12;
+// Знаки: текстуры рисуются через Canvas API
+function signTex(draw) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  draw(g);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const signTexts = {
+  speed: signTex((g) => {
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 120, 0, TWO_PI); g.fill();
+    g.strokeStyle = '#dc2626'; g.lineWidth = 22; g.beginPath(); g.arc(128, 128, 104, 0, TWO_PI); g.stroke();
+    g.fillStyle = '#111'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('50', 128, 128);
+  }),
+  noOvertake: signTex((g) => {
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 120, 0, TWO_PI); g.fill();
+    g.strokeStyle = '#dc2626'; g.lineWidth = 20; g.beginPath(); g.arc(128, 128, 104, 0, TWO_PI); g.stroke();
+    g.fillStyle = '#dc2626'; g.fillRect(70, 118, 60, 22); g.fillStyle = '#111'; g.fillRect(130, 118, 60, 22);
+  }),
+  main: signTex((g) => {
+    g.fillStyle = '#ffffff'; g.fillRect(20, 20, 216, 216);
+    g.fillStyle = '#facc15'; g.beginPath();
+    g.moveTo(128, 20); g.lineTo(236, 128); g.lineTo(128, 236); g.lineTo(20, 128); g.closePath(); g.fill();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.stroke();
+  }),
+  town: signTex((g) => {
+    g.fillStyle = '#1d4ed8'; g.fillRect(10, 60, 236, 136);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(20, 70, 216, 116);
+    g.fillStyle = '#ffffff'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('НАСЕЛЁННЫЙ', 128, 110);
+    g.fillText('ПУНКТ', 128, 152);
+  })
+};
+
 const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.9, side: THREE.DoubleSide });
 const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, side: THREE.DoubleSide });
-const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+const gravelMat = new THREE.MeshStandardMaterial({ map: gravelTex, roughness: 1, side: THREE.DoubleSide });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const finishMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
 const barMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
 const hillMat = new THREE.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.95 });
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.6 });
+const wireMat = new THREE.LineBasicMaterial({ color: 0x1a1a1a });
+const signPostMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.5 });
+const signFaceMat = {};
+for (const k of Object.keys(signTexts)) {
+  signFaceMat[k] = new THREE.MeshStandardMaterial({ map: signTexts[k], roughness: 0.6, side: THREE.DoubleSide });
+}
 
 applyFileTex(roadMat, 'asphalt.jpg');
 applyFileTex(grassMat, 'grass.jpg');
@@ -223,6 +275,8 @@ const STEP = 5;
 const FINISH_DIST = ROAD_LEN;
 const GRASS_HALF = 600;
 const HW = ROAD_W / 2;
+const SHOULDER_W = 1.2;
+const UV_M = 12;
 
 const TURNS = [
   [400, 0], [300, 15], [250, 0], [350, -35], [300, 0], [200, 80], [400, 0],
@@ -303,7 +357,6 @@ function nearestRoadIndex(x, z, hint) {
   }
   return bestI;
 }
-// Высота земли в точке мира: база дороги + рельеф, у дороги рельеф гасится
 function groundHeightAt(x, z, hint = 0) {
   const i = nearestRoadIndex(x, z, hint);
   const p = centerline[i];
@@ -346,13 +399,24 @@ function buildStrip(i0, i1, oA, oB, yAdd, mat, vScale = 12) {
 }
 
 const LAST = centerline.length - 1;
+// Асфальт, обочина, трава
 buildStrip(0, LAST, -HW, HW, 0.01, roadMat);
-buildStrip(0, LAST, -GRASS_HALF, -HW, -0.03, grassMat);
-buildStrip(0, LAST, HW, GRASS_HALF, -0.03, grassMat);
-buildStrip(0, LAST, HW - 0.44, HW - 0.26, 0.02, lineMat);
-buildStrip(0, LAST, -HW + 0.26, -HW + 0.44, 0.02, lineMat);
-for (let i = 0; i < LAST - 4; i += 8) {
-  if ((i / 8) % 2 === 0) buildStrip(i, i + 4, -0.08, 0.08, 0.02, lineMat);
+buildStrip(0, LAST, HW, HW + SHOULDER_W, 0.012, gravelMat);
+buildStrip(0, LAST, -HW - SHOULDER_W, -HW, 0.012, gravelMat);
+buildStrip(0, LAST, HW + SHOULDER_W, GRASS_HALF, -0.03, grassMat);
+buildStrip(0, LAST, -GRASS_HALF, -HW - SHOULDER_W, -0.03, grassMat);
+
+// Разметка (баг-free: yAdd выше асфальта, polygonOffset против Z-fighting)
+// Сплошные по краям проезжей части, ширина 0.2 м
+buildStrip(0, LAST, HW - 0.3, HW - 0.1, 0.02, lineMat);
+buildStrip(0, LAST, -HW + 0.1, -HW + 0.3, 0.02, lineMat);
+// Осевая пунктирная: штрих 3 м, промежуток 6 м, ширина 0.15 м
+{
+  const DASH = 3, GAP = 6, PERIOD = DASH + GAP;
+  for (let i = 0; i < LAST - 1; i++) {
+    const d = centerline[i].dist;
+    if ((d % PERIOD) < DASH) buildStrip(i, i + 1, -0.075, 0.075, 0.021, lineMat);
+  }
 }
 
 // Холмы по краю карты: декорация за туманом
@@ -370,7 +434,7 @@ for (let i = 0; i < centerline.length; i += 150) {
   worldGroup.add(hill);
 }
 
-// Деревья-billboard у обочины: основание строго на рельефе (баг 1)
+// Деревья-billboard у обочины
 const billboards = [];
 const treeKinds = [
   { mat: treeMats[0], h: 8 },
@@ -385,15 +449,71 @@ for (let i = 0; i < centerline.length; i += 4) {
     for (const row of [0, 1]) {
       if (Math.random() < 0.35) continue;
       const h = kind.h * (0.92 + Math.random() * 0.16);
-      const off = HW + 4 + row * 6 + Math.random() * 2;
+      const off = HW + SHOULDER_W + 4 + row * 6 + Math.random() * 2;
       const tx = p.x + side * nx * off, tz = p.z + side * nz * off;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * h, h), kind.mat);
-      // Центр плоскости = основание + половина высоты, основание на земле
       mesh.position.set(tx, groundHeightAt(tx, tz, i) + h / 2, tz);
       mesh.castShadow = true;
       worldGroup.add(mesh);
       billboards.push(mesh);
     }
+  }
+}
+
+// ---------- СТОЛБЫ ЛЭП И ПРОВОДА (блок Б, п.3) ----------
+{
+  const POLE_STEP = 45, POLE_H = 9;
+  const poles = [];
+  let acc = 0;
+  for (let i = 0; i < centerline.length; i++) {
+    if (i === 0 || acc >= POLE_STEP) {
+      acc = 0;
+      const p = centerline[i];
+      const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
+      const off = HW + SHOULDER_W + 2.5;
+      const px = p.x - nx * off, pz = p.z - nz * off;
+      const gy = groundHeightAt(px, pz, i);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, POLE_H, 8), poleMat);
+      pole.position.set(px, gy + POLE_H / 2, pz);
+      pole.castShadow = true;
+      worldGroup.add(pole);
+      poles.push({ x: px, y: gy + POLE_H - 0.6, z: pz });
+    }
+    acc += STEP;
+  }
+  // Провода: по три линии между соседними столбами
+  const wirePts = [];
+  for (let i = 0; i < poles.length - 1; i++) {
+    const a = poles[i], b = poles[i + 1];
+    for (const dy of [0, -0.25, 0.25]) {
+      wirePts.push(a.x, a.y + dy, a.z, b.x, b.y + dy, b.z);
+    }
+  }
+  const wireGeo = new THREE.BufferGeometry();
+  wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wirePts, 3));
+  worldGroup.add(new THREE.LineSegments(wireGeo, wireMat));
+}
+
+// ---------- ДОРОЖНЫЕ ЗНАКИ (блок Б, п.4) ----------
+{
+  const SIGN_STEP = 150;
+  const kinds = ['speed', 'noOvertake', 'main', 'town'];
+  let k = 0;
+  for (let d = 80; d < ROAD_LEN - 50; d += SIGN_STEP + Math.random() * 60) {
+    const p = centerAt(d);
+    const nx = Math.cos(p.heading), nz = Math.sin(p.heading);
+    const off = HW + SHOULDER_W + 1.5;
+    const sx = p.x + nx * off, sz = p.z + nz * off;
+    const gy = groundHeightAt(sx, sz, Math.floor(d / STEP));
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), signPostMat);
+    post.position.set(sx, gy + 1.1, sz);
+    worldGroup.add(post);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), signFaceMat[kinds[k % kinds.length]]);
+    face.position.set(sx, gy + 2.3, sz);
+    face.rotation.y = p.heading + Math.PI / 2;
+    face.castShadow = true;
+    worldGroup.add(face);
+    k++;
   }
 }
 
@@ -476,7 +596,6 @@ function makeGlassTransparent(root) {
   });
 }
 
-// Зеркала внутри модели прячем (баг 2)
 function hideMirrors(root) {
   const re = /mirror|зеркал/i;
   root.traverse((o) => {
@@ -890,7 +1009,6 @@ on(wheelOverlay, 'pointerup', (e) => { if (e.pointerId === wheelPtr) wheelPtr = 
 
 // ---------- ФИЗИКА ----------
 const _tmpV = new THREE.Vector3();
-// Подвеска: среднее высот земли в 4 углах базы (баг 3, подпрыгивания)
 function suspensionHeight(cx, cz, yaw, hint) {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   const rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -1045,7 +1163,6 @@ function stepPhysics(dt) {
   car.position.set(state.x, state.y, state.z);
   car.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
 
-  // Тени следуют за машиной (баг 4)
   sunLight.position.set(state.x + 45, state.y + 45, state.z + 35);
   sunLight.target.position.set(state.x, state.y, state.z);
   sunLight.target.updateMatrixWorld();
